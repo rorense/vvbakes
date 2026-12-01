@@ -1,7 +1,9 @@
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { DemoBanner } from "@/components/site/DemoBanner";
-import { BreakNotice } from "@/components/site/BreakNotice";
+import { BreakNotice, ordersPausedText } from "@/components/site/BreakNotice";
+import { BreakPopup } from "@/components/site/BreakPopup";
+import { instagramUrl } from "@/lib/constants";
 import { MiniCart } from "@/components/site/MiniCart";
 import { SkipLink } from "@/components/ui/SkipLink";
 import { getOrderableProducts, getSettings, isDemoMode } from "@/lib/queries";
@@ -14,7 +16,16 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
 			<SkipLink />
 			{isDemoMode() ? <DemoBanner /> : null}
 			<SiteHeader settings={settings} />
-			{settings.ordersOpen ? null : <BreakNotice settings={settings} />}
+			{settings.ordersOpen ? null : (
+				<>
+					<BreakNotice settings={settings} />
+					<BreakPopup
+						message={ordersPausedText(settings)}
+						instagramHandle={settings.instagramHandle}
+						instagramHref={instagramUrl(settings.instagramHandle)}
+					/>
+				</>
+			)}
 			<main id="main">{children}</main>
 			<SiteFooter settings={settings} />
 			{/* Last, and straight inside the body, so it comes after everything
