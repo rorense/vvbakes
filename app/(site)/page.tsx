@@ -30,6 +30,7 @@ import { InstagramFeed } from "@/components/site/InstagramFeed";
 import { ProductCard } from "@/components/site/ProductCard";
 import { PublicCalendar } from "@/components/site/PublicCalendar";
 import { ReviewCarousel } from "@/components/site/ReviewCarousel";
+import { ordersPausedText } from "@/components/site/BreakNotice";
 
 /**
  * Revalidated on demand: every admin mutation ends in `revalidateCatalogue()`,
@@ -225,14 +226,16 @@ export default async function HomePage() {
 							) : null}
 
 							<div className="mt-2 flex flex-wrap gap-3">
-								<ButtonLink
-									href="/order"
-									size="lg">
-									Start Order
-								</ButtonLink>
+								{availability.ordersOpen ? (
+									<ButtonLink
+										href="/order"
+										size="lg">
+										Start Order
+									</ButtonLink>
+								) : null}
 								<ButtonLink
 									href="/shop"
-									variant="secondary"
+									variant={availability.ordersOpen ? "secondary" : "primary"}
 									size="lg">
 									See the menu
 								</ButtonLink>
@@ -273,16 +276,6 @@ export default async function HomePage() {
 			<div className="bg-paper-deep border-line border-y">
 				<Marquee items={marqueeItems} />
 			</div>
-
-			{!availability.ordersOpen && settings.ordersClosedMessage ? (
-				<Section
-					tone="rose"
-					size="tight">
-					<Container width="narrow">
-						<p className="text-center text-lg">{settings.ordersClosedMessage}</p>
-					</Container>
-				</Section>
-			) : null}
 
 			{/* Custom cakes. This is the actual business, so it gets a section of
 			    its own rather than a line in the hero. It used to lead to a panel
@@ -432,9 +425,11 @@ export default async function HomePage() {
 						))}
 					</HairlineList>
 
-					<div className="mt-8">
-						<ButtonLink href="/order">Start Order</ButtonLink>
-					</div>
+					{availability.ordersOpen ? (
+						<div className="mt-8">
+							<ButtonLink href="/order">Start Order</ButtonLink>
+						</div>
+					) : null}
 				</Container>
 			</Section>
 
@@ -454,9 +449,7 @@ export default async function HomePage() {
 								orders each day, so booking ahead helps make sure I can fit you in.
 							</p>
 						) : (
-							<p className="text-cocoa-soft max-w-xl">
-								{settings.ordersClosedMessage ?? "I've paused new orders for the moment."}
-							</p>
+							<p className="text-cocoa-soft max-w-xl">{ordersPausedText(settings)}</p>
 						)}
 					</div>
 

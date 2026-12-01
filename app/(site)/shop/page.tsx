@@ -77,7 +77,7 @@ export default async function ShopPage() {
 						</p>
 						{/* Still the admin's lead time rather than a hardcoded 7, so the promise
 						    on the page moves when the setting does. */}
-						{settings.leadTimeDays > 0 ? (
+						{settings.ordersOpen && settings.leadTimeDays > 0 ? (
 							<p className="text-cocoa-soft">
 								{`Please allow at least ${settings.leadTimeDays} day${settings.leadTimeDays === 1 ? "" : "s"} notice for regular orders. For custom cakes, 2-3 weeks notice is ideal so I have plenty of time to bring your ideas to life.`}
 							</p>
@@ -147,7 +147,7 @@ export default async function ShopPage() {
 				</section>
 			))}
 
-			<OrderPrompt tone="paper" />
+			{settings.ordersOpen ? <OrderPrompt tone="paper" /> : null}
 
 			{/* The menu in the order a visitor scrolls it, flattened across the
 			    category bands: positions run 1..n over the whole page rather than

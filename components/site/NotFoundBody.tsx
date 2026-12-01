@@ -107,19 +107,21 @@ export function NotFoundBody({ settings }: { settings: SiteSettings }) {
 
 						<div className="lg:col-span-7">
 							<HairlineList>
-								{DESTINATIONS.map((destination) => (
-									<HairlineRow
-										key={destination.href}
-										align="start"
-										className="flex-col gap-1 sm:flex-row sm:gap-8">
-										<Link
-											href={destination.href}
-											className="text-sm font-medium underline underline-offset-4 sm:w-40 sm:shrink-0">
-											{destination.label}
-										</Link>
-										<span className="text-cocoa-soft flex-1 text-sm">{destination.body}</span>
-									</HairlineRow>
-								))}
+								{DESTINATIONS.filter((d) => settings.ordersOpen || d.href !== "/order").map(
+									(destination) => (
+										<HairlineRow
+											key={destination.href}
+											align="start"
+											className="flex-col gap-1 sm:flex-row sm:gap-8">
+											<Link
+												href={destination.href}
+												className="text-sm font-medium underline underline-offset-4 sm:w-40 sm:shrink-0">
+												{destination.label}
+											</Link>
+											<span className="text-cocoa-soft flex-1 text-sm">{destination.body}</span>
+										</HairlineRow>
+									),
+								)}
 							</HairlineList>
 
 							<p className="text-cocoa-soft mt-8 text-sm">

@@ -38,11 +38,13 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
 							className="w-fit text-sm hover:underline">
 							Shop
 						</Link>
-						<Link
-							href="/order"
-							className="w-fit text-sm hover:underline">
-							Place an order
-						</Link>
+						{settings.ordersOpen ? (
+							<Link
+								href="/order"
+								className="w-fit text-sm hover:underline">
+								Place an order
+							</Link>
+						) : null}
 						<a
 							href={instagramUrl(settings.instagramHandle)}
 							target="_blank"

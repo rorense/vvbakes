@@ -57,6 +57,11 @@ const LINKS: NavItem[] = [
 	{ href: "/#dates", label: "Availability" },
 ];
 
+/** The cart leads nowhere while orders are paused, so the header drops it. */
+function navLinks(ordersOpen: boolean): NavItem[] {
+	return ordersOpen ? LINKS : LINKS.filter((link) => link.href !== "/order");
+}
+
 export function SiteHeader({ settings }: { settings: SiteSettings }) {
 	return (
 		<header className="bg-paper border-line sticky top-0 z-30 border-b backdrop-blur-sm">
@@ -76,7 +81,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
 					{/* Order is the slow one, it is `force-dynamic` and reads the whole
 					    booking picture before it can draw, so these say when they've
 					    been tapped rather than leaving the header looking untouched. */}
-					{LINKS.map((link) => (
+					{navLinks(settings.ordersOpen).map((link) => (
 						<NavLink
 							key={link.href}
 							href={link.href}
@@ -97,7 +102,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
 				    copy of the logo and wordmark, linked home exactly like the one
 				    it hid. */}
 				<MobileNav
-					links={LINKS}
+					links={navLinks(settings.ordersOpen)}
 					instagramHandle={settings.instagramHandle}
 					instagramHref={instagramUrl(settings.instagramHandle)}
 					brand={<BrandMarks />}

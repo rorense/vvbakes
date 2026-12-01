@@ -134,7 +134,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 							{category.name} in {SITE_CITY}
 						</h1>
 						<p className="text-cocoa-soft max-w-2xl">{categoryDescription(category)}</p>
-						{settings.leadTimeDays > 0 ? (
+						{settings.ordersOpen && settings.leadTimeDays > 0 ? (
 							<p className="text-cocoa-soft max-w-2xl text-sm">
 								{`Please allow at least ${settings.leadTimeDays} day${settings.leadTimeDays === 1 ? "" : "s"} notice. Everything is baked fresh for the day you collect it.`}
 							</p>
@@ -187,7 +187,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 				</Section>
 			) : null}
 
-			<OrderPrompt tone="blush" />
+			{settings.ordersOpen ? <OrderPrompt tone="blush" /> : null}
 
 			<BreadcrumbJsonLd crumbs={crumbs} />
 			{/* A CollectionPage wrapping an ItemList of what is actually on it. The

@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Container, Section } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { OrderForm } from "@/components/order/OrderForm";
+import { ordersPausedText } from "@/components/site/BreakNotice";
 
 /**
  * Always rendered fresh. The list of bookable dates depends on the clock, the
@@ -45,10 +46,7 @@ export default async function OrderPage({
 					<div className="flex flex-col items-start gap-4">
 						<SectionLabel>Orders</SectionLabel>
 						<h1 className="font-display text-3xl">The oven&rsquo;s off for now</h1>
-						<p className="text-cocoa-soft">
-							{settings.ordersClosedMessage ??
-								"Taking a short break. Follow along on Instagram, that's where new dates go up first."}
-						</p>
+						<p className="text-cocoa-soft">{ordersPausedText(settings)}</p>
 						<ButtonLink
 							href="/shop"
 							variant="secondary">

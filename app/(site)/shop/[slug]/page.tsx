@@ -20,6 +20,7 @@ import { ArchFrame } from "@/components/ui/ArchFrame";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { BreadcrumbJsonLd, type Crumb } from "@/components/site/BreadcrumbJsonLd";
 import { AddToOrder } from "@/components/order/AddToOrder";
+import { ordersPausedText } from "@/components/site/BreakNotice";
 import {
 	VariantAllergens,
 	VariantChoiceProvider,
@@ -334,11 +335,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
 							{/* The extras ride in on the product, so there is nothing to
 							    pass: a product with none shows no picker. */}
-							<AddToOrder product={product} />
+							{settings.ordersOpen ? (
+								<AddToOrder product={product} />
+							) : (
+								<p className="text-cocoa-soft border-rose border-l-2 pl-4">
+									{ordersPausedText(settings)}
+								</p>
+							)}
 
 							<VariantAllergens product={product} />
 
-							{settings.leadTimeDays > 0 ? (
+							{settings.ordersOpen && settings.leadTimeDays > 0 ? (
 								<p className="text-cocoa-soft text-sm">
 									Needs {settings.leadTimeDays} day
 									{settings.leadTimeDays === 1 ? "" : "s"} notice.
