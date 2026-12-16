@@ -429,7 +429,7 @@ export const readFeaturedProducts = cache(async (): Promise<Product[]> => {
 	return (featured.length > 0 ? featured : orderable).slice(0, 3);
 });
 
-const getAvailabilityRules = cache(async (): Promise<AvailabilityRule[]> => {
+const readAvailabilityRules = cache(async (): Promise<AvailabilityRule[]> => {
 	if (isDemoMode()) return DEMO_RULES;
 
 	const supabase = createPublicClient();
@@ -438,14 +438,11 @@ const getAvailabilityRules = cache(async (): Promise<AvailabilityRule[]> => {
 		.select("*")
 		.order("weekday", { ascending: true });
 
-	if (error) {
-		console.error("[vvbakes] could not read availability rules", error);
-		return [];
-	}
+	if (error) throw new Error("[vvbakes] could not read availability rules", { cause: error });
 	return (data ?? []).map(toRule);
 });
 
-const getAvailabilityOverrides = cache(
+const readAvailabilityOverrides = cache(
 	async (from: IsoDate, to: IsoDate): Promise<AvailabilityOverride[]> => {
 		if (isDemoMode()) {
 			return DEMO_OVERRIDES.filter((o) => o.date >= from && o.date <= to);
@@ -459,15 +456,14 @@ const getAvailabilityOverrides = cache(
 			.lte("date", to);
 
 		if (error) {
-			console.error("[vvbakes] could not read availability overrides", error);
-			return [];
+			throw new Error("[vvbakes] could not read availability overrides", { cause: error });
 		}
 		return (data ?? []).map(toOverride);
 	},
 );
 
 /** Active order counts per pickup date. Aggregate only, see the RPC's comment. */
-const getOrderCounts = cache(
+const readOrderCounts = cache(
 	async (from: IsoDate, to: IsoDate): Promise<Record<IsoDate, number>> => {
 		if (isDemoMode()) return {};
 
@@ -477,10 +473,7 @@ const getOrderCounts = cache(
 			p_to: to,
 		});
 
-		if (error) {
-			console.error("[vvbakes] could not read order counts", error);
-			return {};
-		}
+		if (error) throw new Error("[vvbakes] could not read order counts", { cause: error });
 		return countsFromRows(data ?? []);
 	},
 );
@@ -498,8 +491,18 @@ const getOrderCounts = cache(
  * and a day either side covers every timezone), and everything is fetched at
  * once. The extra rows are nothing: overrides are sparse and the counts are
  * already aggregated.
+ *
+ * Every read here throws when it fails, for the reason given at
+ * `readCatalogue`, and for one of its own. A missing answer is not an empty
+ * one: no weekday rules reads as a shop closed every day, no overrides as
+ * every blocked day open, and no counts as every full day free. The home page
+ * would cache that calendar for the hour, and the order form would offer it.
+ * `place_order` rechecks the day and its capacity, so a wrong calendar cannot
+ * take a bad order, but it can turn customers away from days that are open,
+ * or let them fill in the whole form for one that is not. A throw keeps the
+ * home page's last good copy and puts the order form's error page up instead.
  */
-export async function getAvailabilityInputs() {
+export async function readAvailabilityInputs() {
 	// One day of slack each side absorbs the difference between the server's
 	// date and the bakery's, whatever timezone is configured.
 	const utcToday = todayIn("UTC");
@@ -508,10 +511,10 @@ export async function getAvailabilityInputs() {
 
 	const [settings, products, rules, overrides, counts] = await Promise.all([
 		getSettings(),
-		getProducts(),
-		getAvailabilityRules(),
-		getAvailabilityOverrides(from, to),
-		getOrderCounts(from, to),
+		readProducts(),
+		readAvailabilityRules(),
+		readAvailabilityOverrides(from, to),
+		readOrderCounts(from, to),
 	]);
 
 	return { settings, products, rules, overrides, counts };

@@ -12,10 +12,10 @@ import {
 	websiteJsonLd,
 } from "@/lib/seo";
 import {
-	getAvailabilityInputs,
 	getFaqs,
 	getInstagramPosts,
 	getReviews,
+	readAvailabilityInputs,
 	readCategories,
 	readFeaturedProducts,
 } from "@/lib/queries";
@@ -154,7 +154,7 @@ export default async function HomePage() {
 		reviews,
 		instagramPosts,
 	] = await Promise.all([
-		getAvailabilityInputs(),
+		readAvailabilityInputs(),
 		readFeaturedProducts(),
 		readCategories(),
 		getFaqs(),

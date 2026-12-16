@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { buildPublicCalendar, computeAvailability } from "@/lib/availability";
-import { getAvailabilityInputs } from "@/lib/queries";
+import { readAvailabilityInputs } from "@/lib/queries";
 import { SITE_CITY } from "@/lib/seo";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container, Section } from "@/components/ui/Container";
@@ -35,7 +35,7 @@ export default async function OrderPage({
 	const { date: requestedDate } = await searchParams;
 	// One round trip rather than two. This page is never cached, so the wait is
 	// the page.
-	const { settings, products, rules, overrides, counts } = await getAvailabilityInputs();
+	const { settings, products, rules, overrides, counts } = await readAvailabilityInputs();
 
 	const availability = computeAvailability({ settings, rules, overrides, counts });
 
