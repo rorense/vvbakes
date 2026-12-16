@@ -1,6 +1,6 @@
 import { SEARCH_INDEXING } from "@/lib/constants";
 import { llmsTxt } from "@/lib/llms";
-import { getCatalogue, getFaqs, getSettings } from "@/lib/queries";
+import { getFaqs, getSettings, readCatalogue } from "@/lib/queries";
 
 /**
  * /llms.txt, the plain-markdown summary of the shop written for the assistants
@@ -22,13 +22,21 @@ import { getCatalogue, getFaqs, getSettings } from "@/lib/queries";
  * charged.
  *
  * What it costs is three small queries on a request that arrives a few times a
- * day, and `getCatalogue` and `getFaqs` are the reads the shop page and the
+ * day, and `readCatalogue` and `getFaqs` are the reads the shop page and the
  * home page already make.
+ *
+ * `readCatalogue` rather than `getCatalogue` for the sitemap's reason: a
+ * failed read has to answer 500, which an assistant retries, not a file that
+ * says the shop sells nothing.
  */
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-	const [settings, catalogue, faqs] = await Promise.all([getSettings(), getCatalogue(), getFaqs()]);
+	const [settings, catalogue, faqs] = await Promise.all([
+		getSettings(),
+		readCatalogue(),
+		getFaqs(),
+	]);
 
 	return new Response(llmsTxt({ settings, catalogue, faqs }), {
 		headers: {

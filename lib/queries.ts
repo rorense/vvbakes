@@ -98,8 +98,9 @@ export const getSettings = cache(async (): Promise<SiteSettings> => {
 /**
  * The categories, or a thrown error.
  *
- * The shop pages use this one, for the reason given at `readCatalogue`. Pages
- * that can live without the categories want `getCategories`, which cannot throw.
+ * The shop pages and the home page use this one, for the reason given at
+ * `readCatalogue`. `getCategories`, which cannot throw, is left for
+ * `getCatalogue` and the callers it names.
  */
 export const readCategories = cache(async (): Promise<Category[]> => {
 	if (isDemoMode()) return DEMO_CATEGORIES;
@@ -275,7 +276,7 @@ export const getCatalogue = cache(async (): Promise<CategoryWithProducts[]> => {
  * The same catalogue, except that a failed read throws instead of reading as a
  * shop with nothing in it.
  *
- * For the sitemap and the shop pages. A sitemap that answers 200 with no
+ * For the sitemap, llms.txt and the shop pages. A sitemap that answers 200 with no
  * products tells every crawler that reads it the shop has none, and they act
  * on that; a thrown error answers 500, which crawlers retry rather than believe.
  *
@@ -404,14 +405,24 @@ export async function getCategorySlugs(): Promise<string[]> {
  * on the page around it, and `revalidateCatalogue()` already purges every page
  * that carries it. A catalogue cached somewhere else is a second copy that can
  * go stale without anyone noticing; app/sitemap.ts says how that went.
+ *
+ * Throws when the read fails, for the reason given at `readCatalogue`: the
+ * layout is part of every cached page, and an empty list here would be cached
+ * with them as a bar that prices every basket at nothing. A throw in the layout
+ * reaches app/error.tsx, and a cached page keeps its last good copy.
  */
-export const getOrderableProducts = cache(async (): Promise<Product[]> => {
-	const products = await getProducts();
+export const readOrderableProducts = cache(async (): Promise<Product[]> => {
+	const products = await readProducts();
 	return products.filter(isOrderable);
 });
 
-export const getFeaturedProducts = cache(async (): Promise<Product[]> => {
-	const products = await getProducts();
+/**
+ * The home page's three products. Throws when the read fails, like
+ * `readCatalogue`, so a failed regeneration keeps the last good home page
+ * rather than caching one with an empty shop window for the hour.
+ */
+export const readFeaturedProducts = cache(async (): Promise<Product[]> => {
+	const products = await readProducts();
 	const orderable = products.filter(isOrderable);
 	const featured = orderable.filter((product) => product.isFeatured);
 	// Always show something on the home page, even before anything is featured.

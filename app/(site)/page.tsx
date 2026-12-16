@@ -13,11 +13,11 @@ import {
 } from "@/lib/seo";
 import {
 	getAvailabilityInputs,
-	getCategories,
 	getFaqs,
-	getFeaturedProducts,
 	getInstagramPosts,
 	getReviews,
+	readCategories,
+	readFeaturedProducts,
 } from "@/lib/queries";
 import { JsonLd } from "@/components/site/JsonLd";
 import { ButtonLink } from "@/components/ui/Button";
@@ -155,8 +155,8 @@ export default async function HomePage() {
 		instagramPosts,
 	] = await Promise.all([
 		getAvailabilityInputs(),
-		getFeaturedProducts(),
-		getCategories(),
+		readFeaturedProducts(),
+		readCategories(),
 		getFaqs(),
 		getReviews(),
 		getInstagramPosts(),

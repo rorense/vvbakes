@@ -6,10 +6,10 @@ import { BreakPopup } from "@/components/site/BreakPopup";
 import { instagramUrl } from "@/lib/constants";
 import { MiniCart } from "@/components/site/MiniCart";
 import { SkipLink } from "@/components/ui/SkipLink";
-import { getOrderableProducts, getSettings, isDemoMode } from "@/lib/queries";
+import { getSettings, isDemoMode, readOrderableProducts } from "@/lib/queries";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-	const [settings, products] = await Promise.all([getSettings(), getOrderableProducts()]);
+	const [settings, products] = await Promise.all([getSettings(), readOrderableProducts()]);
 
 	return (
 		<>
