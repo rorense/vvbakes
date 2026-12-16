@@ -254,33 +254,11 @@ export function ProductForm({
 	// only worth showing her on a product this is on for. Still submitted either
 	// way; see the hidden fields.
 	const [priceOnRequest, setPriceOnRequest] = useState(product?.priceOnRequest ?? false);
-	// Controlled for the same reason the price guide is: the two wording boxes
-	// are only worth putting in front of her on a product that asks the question
-	// at all. Still submitted either way, so switching it off and on again brings
-	// back what she typed rather than an empty pair. A new product starts on,
-	// which is how every product has always behaved.
-	const [wantsNote, setWantsNote] = useState(product?.wantsNote ?? true);
-	const [noteHint, setNoteHint] = useState(product?.noteHint ?? "");
-	const [notePlaceholder, setNotePlaceholder] = useState(product?.notePlaceholder ?? "");
-	// Controlled for the reason `wantsNote` is: the wording box below it is only
-	// worth putting in front of her on a product that asks for photos at all.
-	// Still submitted either way, so switching it off and on again brings back
-	// what she typed.
-	const [wantsBrief, setWantsBrief] = useState(product?.wantsBrief ?? false);
-	const [inspirationHint, setInspirationHint] = useState(product?.inspirationHint ?? "");
-	const [briefNoun, setBriefNoun] = useState(product?.briefNoun ?? "");
-	const [extraRows, setExtraRows] = useState<ExtraDraft[]>(() =>
-		toExtraDrafts(product?.extras ?? []),
-	);
 	const [groups, setGroups] = useState<GroupDraft[]>(() => initialGroups(product));
 	// Safe to build the groups twice: `initialGroups` derives its keys from
 	// position, so both calls agree on what the cells are keyed by.
 	const [cells, setCells] = useState<Record<string, CellDraft>>(() =>
 		initialCells(product, initialGroups(product)),
-	);
-	const [imagePath, setImagePath] = useState(product?.imagePath ?? "");
-	const [galleryPaths, setGalleryPaths] = useState<string[]>(
-		() => product?.galleryImagePaths ?? [],
 	);
 
 	// Whether this product is sold in variants is a question about the form,
@@ -308,28 +286,6 @@ export function ProductForm({
 			}))
 			.filter((row) => row.label !== "" || row.priceCents !== ""),
 	);
-
-	// The id travels with the row, unlike the bundle prices above, which are
-	// replaced outright on every save. An order points at the extra it carried,
-	// so an extra has an identity worth keeping across a rename or a re-price.
-	//
-	// A row with nothing in any box is someone who pressed "Add" and changed
-	// their mind, so it is dropped rather than failed. One with a name and no
-	// price is a real mistake and is left in for the server to complain about.
-	const extrasJson = JSON.stringify(
-		extraRows
-			.map((row) => ({
-				id: row.id,
-				name: row.name.trim(),
-				description: row.description.trim(),
-				priceCents: row.price.trim(),
-				maxQty: row.maxQty.trim(),
-				isAvailable: row.isAvailable,
-			}))
-			.filter((row) => row.name !== "" || row.description !== "" || row.priceCents !== ""),
-	);
-
-	const extrasError = listErrorFrom(errors, "extras");
 
 	const {
 		filledGroups,
@@ -380,40 +336,6 @@ export function ProductForm({
 				name="priceGuideNote"
 				value={priceGuideNote}
 			/>
-			{/* A marker rather than an answer. saveProduct reads it to tell an
-			    unticked box apart from a form rendered before this field existed:
-			    the question is on by default, so the two would otherwise look
-			    identical and a save from a stale tab would quietly take the note
-			    box off the product. The wording below goes up whether or not the
-			    question is being asked, so switching it off and on again brings
-			    back what she wrote. */}
-			<input
-				type="hidden"
-				name="wantsNoteAsked"
-				value="on"
-			/>
-			<input
-				type="hidden"
-				name="noteHint"
-				value={noteHint}
-			/>
-			<input
-				type="hidden"
-				name="notePlaceholder"
-				value={notePlaceholder}
-			/>
-			{/* Goes up whether or not the photo question is being asked, for the
-			    reason the two above do. */}
-			<input
-				type="hidden"
-				name="inspirationHint"
-				value={inspirationHint}
-			/>
-			<input
-				type="hidden"
-				name="briefNoun"
-				value={briefNoun}
-			/>
 			<input
 				type="hidden"
 				name="optionGroups"
@@ -429,27 +351,12 @@ export function ProductForm({
 				name="variants"
 				value={variantsJson}
 			/>
-			<input
-				type="hidden"
-				name="extras"
-				value={extrasJson}
-			/>
 			{/* Always submitted, groups or not, so that turning them off and on
 			    again does not quietly rename what the picker asks for. */}
 			<input
 				type="hidden"
 				name="variantLabel"
 				value={submittedVariantLabel}
-			/>
-			<input
-				type="hidden"
-				name="imagePath"
-				value={imagePath}
-			/>
-			<input
-				type="hidden"
-				name="galleryImagePaths"
-				value={JSON.stringify(galleryPaths)}
 			/>
 			<input
 				type="hidden"
@@ -731,314 +638,29 @@ export function ProductForm({
 				)}
 			</AdminCard>
 
-			<AdminCard title="Extras">
-				<p className="text-cocoa-soft mb-5 text-sm">
-					Things a customer can add to this one: candles, a gift box, a card. The price is per item
-					ordered, so two of these with candles is two sets of candles. Each product has its own
-					list, so candles here can cost something different from candles on another cake. Set
-					&ldquo;most they can add&rdquo; above 1 for anything sold by the number, like candles, and
-					they get a picker instead of a tick. No extras, nothing shown on the page.
-				</p>
+			<ExtrasCard
+				product={product}
+				error={listErrorFrom(errors, "extras")}
+			/>
 
-				<DraftList
-					rows={extraRows}
-					setRows={setExtraRows}
-					legend="Extras"
-					noun="extra"
-					error={extrasError}
-					blank={() => ({
-						key: `new-${Date.now()}`,
-						name: "",
-						description: "",
-						price: "",
-						maxQty: "1",
-						isAvailable: true,
-					})}
-					labelOf={(extra, index) => extra.name || `extra ${index + 1}`}
-					fields={(extra, index, update) => (
-						<>
-							<label className="flex flex-1 flex-col gap-1">
-								<span className="text-cocoa-soft text-xs">Name</span>
-								<Input
-									value={extra.name}
-									placeholder={index === 0 ? "Birthday candles" : ""}
-									onChange={(event) => update({ name: event.target.value })}
-								/>
-							</label>
+			<PhotoCard
+				product={product}
+				slug={nameAndSlug.slug || "product"}
+				errors={errors}
+			/>
 
-							<label className="flex w-full flex-col gap-1 sm:w-28">
-								<span className="text-cocoa-soft text-xs">Price</span>
-								<Input
-									value={extra.price}
-									inputMode="decimal"
-									placeholder={index === 0 ? "3" : ""}
-									onChange={(event) => update({ price: event.target.value })}
-								/>
-							</label>
-						</>
-					)}
-					body={(extra, _index, update) => (
-						<div className="flex flex-col gap-3">
-							<label className="flex flex-col gap-1">
-								<span className="text-cocoa-soft text-xs">The line underneath (optional)</span>
-								<Input
-									value={extra.description}
-									placeholder="Six, in whatever colour goes with the icing"
-									onChange={(event) => update({ description: event.target.value })}
-								/>
-							</label>
+			<AvailabilityCard
+				product={product}
+				sellsVariants={sellsVariants}
+				priceOnRequest={priceOnRequest}
+				setPriceOnRequest={setPriceOnRequest}
+				errors={errors}
+			/>
 
-							{/* Above 1, the product page puts a number picker beside the tick
-							    and the price above is what *one* of them costs. Candles are
-							    the reason this exists: "candles" on its own is really "how
-							    many candles", and a sixth birthday wants six. Leave it at 1
-							    for anything that is one or none, like a gift box. */}
-							<label className="flex flex-col gap-1">
-								<span className="text-cocoa-soft text-xs">Most they can add</span>
-								<Input
-									value={extra.maxQty}
-									inputMode="numeric"
-									className="sm:w-28"
-									placeholder="1"
-									onChange={(event) => update({ maxQty: event.target.value })}
-								/>
-								<span className="text-cocoa-soft text-xs">
-									1 is a plain tick box. Higher gives them a number picker, and the price above is
-									what one costs.
-								</span>
-							</label>
-
-							{/* Off is how something comes back later without being retyped.
-							    It hides the extra on the page, and refuses a basket that was
-							    filled before you switched it off rather than sending the order
-							    through without it. */}
-							<Switch
-								label="Available"
-								description="Turn off to hide it without deleting it."
-								checked={extra.isAvailable}
-								onChange={(event) => update({ isAvailable: event.target.checked })}
-							/>
-						</div>
-					)}
-				/>
-			</AdminCard>
-
-			<AdminCard title="Photo">
-				<ImageUploader
-					slug={nameAndSlug.slug || "product"}
-					value={imagePath}
-					onChange={setImagePath}
-				/>
-				<div className="mt-5">
-					{/* The hint used to say only what the field was for, and every
-					    product on the live site had it empty, so the site fell back to
-					    "Cookies from vvbakes" on all of them. An example is what the
-					    field was missing: it is easier to copy a sentence than to invent
-					    one, and this is also the text Google Images reads. */}
-					<Field
-						label="Photo description"
-						hint='For screen readers, for Google Images, and for when the photo will not load. Describe what is actually in it: "A box of six vanilla cupcakes with pink buttercream swirls and gold sprinkles". Left empty, the site falls back to just the product name.'
-						error={errors.imageAlt}>
-						{(props) => (
-							<Input
-								{...props}
-								name="imageAlt"
-								placeholder="A box of six vanilla cupcakes with pink buttercream swirls"
-								defaultValue={product?.imageAlt ?? ""}
-							/>
-						)}
-					</Field>
-				</div>
-
-				{/* Only the main photo is described. The rest are the same cake from
-				    another side, and three more boxes here would be three more boxes
-				    to leave empty. The page names them by position instead. */}
-				<GalleryFieldset
-					slug={nameAndSlug.slug || "product"}
-					paths={galleryPaths}
-					setPaths={setGalleryPaths}
-					error={errors.galleryImagePaths}
-				/>
-			</AdminCard>
-
-			<AdminCard title="Availability">
-				<div className="flex flex-col gap-5">
-					{sellsVariants ? (
-						<>
-							{/* Each variant has its own switch, so the product's would be a
-							    second, quieter answer to the same question — and one that
-							    silently outranks every switch above it. Held on instead. */}
-							<input
-								type="hidden"
-								name="isAvailable"
-								value="on"
-							/>
-							<p className="text-cocoa-soft text-sm">
-								Every option and every combination has its own on/sold-out switch, up in Variants.
-								Switching an option off takes every combination made of it with it, and the product
-								drops out of the shop by itself once nothing is left to buy.
-							</p>
-						</>
-					) : (
-						<Switch
-							name="isAvailable"
-							label="Available to order"
-							description="Turn off to keep it in the shop but stop people ordering it."
-							defaultChecked={product ? product.isAvailable : true}
-						/>
-					)}
-					<Switch
-						name="isFeatured"
-						label="Show on the home page"
-						description="Up to three featured products appear under 'A few favourites'."
-						defaultChecked={product?.isFeatured ?? false}
-					/>
-					{/* The three switches that make an ordinary product a made-to-order
-					    one. Kept apart because they do not always travel together:
-					    personalised cookies are made to a brief and still have a price,
-					    a dessert table is priced on request without anybody sending a
-					    picture, and a cupcake takes a flavour of its own without being
-					    either. */}
-					<Switch
-						name="priceOnRequest"
-						label="Price on request"
-						description="For work you price after seeing the brief. The shop shows 'Price on request' instead of a number, the item adds nothing to the customer's total, and you set the price on the order once it comes in. Starting prices for it go under Price, above."
-						checked={priceOnRequest}
-						onChange={(event) => setPriceOnRequest(event.target.checked)}
-					/>
-					<Switch
-						name="wantsBrief"
-						label="Ask for photos and a link"
-						description="Adds an inspiration photo upload and a link field to this product's page. It also turns the note below into the brief itself, which asks for a paragraph rather than a line — so the note stays on whatever the switch under it says."
-						checked={wantsBrief}
-						onChange={(event) => setWantsBrief(event.target.checked)}
-					/>
-					{wantsBrief ? (
-						<Field
-							label="What the photos are of"
-							hint="The grey line under the photo picker. The usual wording talks about a cake, so reword it here for the things that aren't one."
-							error={errors.inspirationHint}>
-							{(props) => (
-								<Input
-									{...props}
-									value={inspirationHint}
-									onChange={(event) => setInspirationHint(event.target.value)}
-									placeholder="A cake you've seen and loved, the colour, design, etc."
-									invalid={Boolean(errors.inspirationHint)}
-								/>
-							)}
-						</Field>
-					) : null}
-					<Switch
-						name="wantsCustomFlavour"
-						label="Ask for a flavour of their own"
-						description="Adds a custom flavour box, and a question about the frosting, to this product's page. For the things you'll make in a flavour that isn't on the menu — not for the ones that come how they come."
-						defaultChecked={product?.wantsCustomFlavour ?? false}
-					/>
-					{/* Not behind either switch, because it is read by both of them and by
-					    the note box as well. Blank on almost everything, and the sentences
-					    say "cake" when it is. */}
-					<Field
-						label="What the questions call this"
-						hint='One word, singular. The questions say "cake" unless you change it: "Custom cake flavour", "writing on cakes", "decorating the cakes". Put "cupcake" here and they all follow. Leave blank for cake.'
-						error={errors.briefNoun}>
-						{(props) => (
-							<Input
-								{...props}
-								value={briefNoun}
-								onChange={(event) => setBriefNoun(event.target.value)}
-								placeholder="cake"
-								invalid={Boolean(errors.briefNoun)}
-							/>
-						)}
-					</Field>
-					{/* Only offered where there is one list to put numbers beside. With
-					    two, the thing being counted is a combination rather than a
-					    flavour, and the custom cake has a hundred and sixty of them. */}
-					{product && product.variants.length > 0 && product.optionGroups.length <= 1 ? (
-						<Switch
-							name="mixVariants"
-							label={`Let them order several ${product.variantLabel.toLowerCase()}s at once`}
-							description={`Shows every ${product.variantLabel.toLowerCase()} at once with a number beside each, instead of one at a time, and puts a separate line in the basket for each one they pick. For the things people buy a few kinds of, like a box of cupcakes. Not for sizes: nobody orders half a six inch cake and half an eight.`}
-							defaultChecked={product.mixVariants}
-						/>
-					) : null}
-					{/* The odd one out, and the reason it is controlled rather than
-					    defaulted: this one starts on. Every product has asked for a
-					    note since the shop opened, so the switch is here to take the
-					    question away rather than to add it. */}
-					<Switch
-						name="wantsNote"
-						label={'Ask "Anything to add?"'}
-						description="The note box at the bottom of the product page. On for almost everything — turn it off for the things that come how they come, where inviting writing on top only invites a request you have to turn down."
-						checked={wantsNote}
-						onChange={(event) => setWantsNote(event.target.checked)}
-					/>
-					{wantsNote ? (
-						<div className="grid gap-5 sm:grid-cols-2">
-							<Field
-								label="What the note box asks"
-								hint="The grey line under the label. Leave blank for the usual wording."
-								error={errors.noteHint}>
-								{(props) => (
-									<Input
-										{...props}
-										value={noteHint}
-										onChange={(event) => setNoteHint(event.target.value)}
-										placeholder="Anything I should know about this one."
-										invalid={Boolean(errors.noteHint)}
-									/>
-								)}
-							</Field>
-							<Field
-								label="The example inside it"
-								hint="The greyed-out example in the empty box. Leave blank for the usual one."
-								error={errors.notePlaceholder}>
-								{(props) => (
-									<Input
-										{...props}
-										value={notePlaceholder}
-										onChange={(event) => setNotePlaceholder(event.target.value)}
-										placeholder="e.g. no sprinkles on the pink ones"
-										invalid={Boolean(errors.notePlaceholder)}
-									/>
-								)}
-							</Field>
-						</div>
-					) : null}
-					<Field
-						label="Note when unavailable"
-						hint='Shown on the card instead of "Sold out", e.g. "Back in December".'
-						error={errors.availabilityNote}>
-						{(props) => (
-							<Input
-								{...props}
-								name="availabilityNote"
-								defaultValue={product?.availabilityNote ?? ""}
-							/>
-						)}
-					</Field>
-				</div>
-			</AdminCard>
-
-			<AdminCard title={sellsVariants ? "Allergens in every variant" : "Allergens"}>
-				<p className="text-cocoa-soft mb-4 text-sm">
-					{sellsVariants
-						? "Tick what every one of them contains. Anything only one of them has — walnuts in the carrot one — goes under Extra allergens on that option, not here."
-						: "Tick anything this contains. Shown on the product page."}
-				</p>
-				<div className="grid gap-3 sm:grid-cols-3">
-					{ALLERGENS.map((allergen) => (
-						<Checkbox
-							key={allergen}
-							name="allergens"
-							value={allergen}
-							label={ALLERGEN_LABELS[allergen]}
-							defaultChecked={product?.allergens.includes(allergen) ?? false}
-						/>
-					))}
-				</div>
-			</AdminCard>
+			<AllergensCard
+				product={product}
+				sellsVariants={sellsVariants}
+			/>
 
 			{error ? <FormError>{error}</FormError> : null}
 
@@ -1056,6 +678,462 @@ export function ProductForm({
 				</Link>
 			</div>
 		</form>
+	);
+}
+
+/**
+ * Things a customer can add to this product: candles, a gift box. Owns its
+ * rows, and sends them up as one JSON field.
+ */
+function ExtrasCard({ product, error }: { product: Product | null; error: string | undefined }) {
+	const [extraRows, setExtraRows] = useState<ExtraDraft[]>(() =>
+		toExtraDrafts(product?.extras ?? []),
+	);
+
+	// The id travels with the row, unlike the bundle prices above, which are
+	// replaced outright on every save. An order points at the extra it carried,
+	// so an extra has an identity worth keeping across a rename or a re-price.
+	//
+	// A row with nothing in any box is someone who pressed "Add" and changed
+	// their mind, so it is dropped rather than failed. One with a name and no
+	// price is a real mistake and is left in for the server to complain about.
+	const extrasJson = JSON.stringify(
+		extraRows
+			.map((row) => ({
+				id: row.id,
+				name: row.name.trim(),
+				description: row.description.trim(),
+				priceCents: row.price.trim(),
+				maxQty: row.maxQty.trim(),
+				isAvailable: row.isAvailable,
+			}))
+			.filter((row) => row.name !== "" || row.description !== "" || row.priceCents !== ""),
+	);
+
+	return (
+		<AdminCard title="Extras">
+			<input
+				type="hidden"
+				name="extras"
+				value={extrasJson}
+			/>
+			<p className="text-cocoa-soft mb-5 text-sm">
+				Things a customer can add to this one: candles, a gift box, a card. The price is per item
+				ordered, so two of these with candles is two sets of candles. Each product has its own list,
+				so candles here can cost something different from candles on another cake. Set &ldquo;most
+				they can add&rdquo; above 1 for anything sold by the number, like candles, and they get a
+				picker instead of a tick. No extras, nothing shown on the page.
+			</p>
+
+			<DraftList
+				rows={extraRows}
+				setRows={setExtraRows}
+				legend="Extras"
+				noun="extra"
+				error={error}
+				blank={() => ({
+					key: `new-${Date.now()}`,
+					name: "",
+					description: "",
+					price: "",
+					maxQty: "1",
+					isAvailable: true,
+				})}
+				labelOf={(extra, index) => extra.name || `extra ${index + 1}`}
+				fields={(extra, index, update) => (
+					<>
+						<label className="flex flex-1 flex-col gap-1">
+							<span className="text-cocoa-soft text-xs">Name</span>
+							<Input
+								value={extra.name}
+								placeholder={index === 0 ? "Birthday candles" : ""}
+								onChange={(event) => update({ name: event.target.value })}
+							/>
+						</label>
+
+						<label className="flex w-full flex-col gap-1 sm:w-28">
+							<span className="text-cocoa-soft text-xs">Price</span>
+							<Input
+								value={extra.price}
+								inputMode="decimal"
+								placeholder={index === 0 ? "3" : ""}
+								onChange={(event) => update({ price: event.target.value })}
+							/>
+						</label>
+					</>
+				)}
+				body={(extra, _index, update) => (
+					<div className="flex flex-col gap-3">
+						<label className="flex flex-col gap-1">
+							<span className="text-cocoa-soft text-xs">The line underneath (optional)</span>
+							<Input
+								value={extra.description}
+								placeholder="Six, in whatever colour goes with the icing"
+								onChange={(event) => update({ description: event.target.value })}
+							/>
+						</label>
+
+						{/* Above 1, the product page puts a number picker beside the tick
+						    and the price above is what *one* of them costs. Candles are
+						    the reason this exists: "candles" on its own is really "how
+						    many candles", and a sixth birthday wants six. Leave it at 1
+						    for anything that is one or none, like a gift box. */}
+						<label className="flex flex-col gap-1">
+							<span className="text-cocoa-soft text-xs">Most they can add</span>
+							<Input
+								value={extra.maxQty}
+								inputMode="numeric"
+								className="sm:w-28"
+								placeholder="1"
+								onChange={(event) => update({ maxQty: event.target.value })}
+							/>
+							<span className="text-cocoa-soft text-xs">
+								1 is a plain tick box. Higher gives them a number picker, and the price above is
+								what one costs.
+							</span>
+						</label>
+
+						{/* Off is how something comes back later without being retyped.
+						    It hides the extra on the page, and refuses a basket that was
+						    filled before you switched it off rather than sending the order
+						    through without it. */}
+						<Switch
+							label="Available"
+							description="Turn off to hide it without deleting it."
+							checked={extra.isAvailable}
+							onChange={(event) => update({ isAvailable: event.target.checked })}
+						/>
+					</div>
+				)}
+			/>
+		</AdminCard>
+	);
+}
+
+/** The main photo, its description, and the extra ones behind it. */
+function PhotoCard({
+	product,
+	slug,
+	errors,
+}: {
+	product: Product | null;
+	slug: string;
+	errors: Record<string, string>;
+}) {
+	const [imagePath, setImagePath] = useState(product?.imagePath ?? "");
+	const [galleryPaths, setGalleryPaths] = useState<string[]>(
+		() => product?.galleryImagePaths ?? [],
+	);
+
+	return (
+		<AdminCard title="Photo">
+			<input
+				type="hidden"
+				name="imagePath"
+				value={imagePath}
+			/>
+			<input
+				type="hidden"
+				name="galleryImagePaths"
+				value={JSON.stringify(galleryPaths)}
+			/>
+			<ImageUploader
+				slug={slug}
+				value={imagePath}
+				onChange={setImagePath}
+			/>
+			<div className="mt-5">
+				{/* The hint used to say only what the field was for, and every
+				    product on the live site had it empty, so the site fell back to
+				    "Cookies from vvbakes" on all of them. An example is what the
+				    field was missing: it is easier to copy a sentence than to invent
+				    one, and this is also the text Google Images reads. */}
+				<Field
+					label="Photo description"
+					hint='For screen readers, for Google Images, and for when the photo will not load. Describe what is actually in it: "A box of six vanilla cupcakes with pink buttercream swirls and gold sprinkles". Left empty, the site falls back to just the product name.'
+					error={errors.imageAlt}>
+					{(props) => (
+						<Input
+							{...props}
+							name="imageAlt"
+							placeholder="A box of six vanilla cupcakes with pink buttercream swirls"
+							defaultValue={product?.imageAlt ?? ""}
+						/>
+					)}
+				</Field>
+			</div>
+
+			{/* Only the main photo is described. The rest are the same cake from
+			    another side, and three more boxes here would be three more boxes
+			    to leave empty. The page names them by position instead. */}
+			<GalleryFieldset
+				slug={slug}
+				paths={galleryPaths}
+				setPaths={setGalleryPaths}
+				error={errors.galleryImagePaths}
+			/>
+		</AdminCard>
+	);
+}
+
+/**
+ * Whether it can be ordered, and the questions its page asks. The wording for
+ * those questions lives here; `priceOnRequest` is shared with the price card
+ * and the variants, so it stays with the form.
+ */
+function AvailabilityCard({
+	product,
+	sellsVariants,
+	priceOnRequest,
+	setPriceOnRequest,
+	errors,
+}: {
+	product: Product | null;
+	sellsVariants: boolean;
+	priceOnRequest: boolean;
+	setPriceOnRequest: (value: boolean) => void;
+	errors: Record<string, string>;
+}) {
+	// Controlled for the same reason the price guide is: the two wording boxes
+	// are only worth putting in front of her on a product that asks the question
+	// at all. Still submitted either way, so switching it off and on again brings
+	// back what she typed rather than an empty pair. A new product starts on,
+	// which is how every product has always behaved.
+	const [wantsNote, setWantsNote] = useState(product?.wantsNote ?? true);
+	const [noteHint, setNoteHint] = useState(product?.noteHint ?? "");
+	const [notePlaceholder, setNotePlaceholder] = useState(product?.notePlaceholder ?? "");
+	// Controlled for the reason `wantsNote` is: the wording box below it is only
+	// worth putting in front of her on a product that asks for photos at all.
+	// Still submitted either way, so switching it off and on again brings back
+	// what she typed.
+	const [wantsBrief, setWantsBrief] = useState(product?.wantsBrief ?? false);
+	const [inspirationHint, setInspirationHint] = useState(product?.inspirationHint ?? "");
+	const [briefNoun, setBriefNoun] = useState(product?.briefNoun ?? "");
+
+	return (
+		<AdminCard title="Availability">
+			{/* A marker rather than an answer. saveProduct reads it to tell an
+			    unticked box apart from a form rendered before this field existed:
+			    the question is on by default, so the two would otherwise look
+			    identical and a save from a stale tab would quietly take the note
+			    box off the product. The wording below goes up whether or not the
+			    question is being asked, so switching it off and on again brings
+			    back what she wrote. */}
+			<input
+				type="hidden"
+				name="wantsNoteAsked"
+				value="on"
+			/>
+			<input
+				type="hidden"
+				name="noteHint"
+				value={noteHint}
+			/>
+			<input
+				type="hidden"
+				name="notePlaceholder"
+				value={notePlaceholder}
+			/>
+			{/* Goes up whether or not the photo question is being asked, for the
+			    reason the two above do. */}
+			<input
+				type="hidden"
+				name="inspirationHint"
+				value={inspirationHint}
+			/>
+			<input
+				type="hidden"
+				name="briefNoun"
+				value={briefNoun}
+			/>
+			<div className="flex flex-col gap-5">
+				{sellsVariants ? (
+					<>
+						{/* Each variant has its own switch, so the product's would be a
+						    second, quieter answer to the same question — and one that
+						    silently outranks every switch above it. Held on instead. */}
+						<input
+							type="hidden"
+							name="isAvailable"
+							value="on"
+						/>
+						<p className="text-cocoa-soft text-sm">
+							Every option and every combination has its own on/sold-out switch, up in Variants.
+							Switching an option off takes every combination made of it with it, and the product
+							drops out of the shop by itself once nothing is left to buy.
+						</p>
+					</>
+				) : (
+					<Switch
+						name="isAvailable"
+						label="Available to order"
+						description="Turn off to keep it in the shop but stop people ordering it."
+						defaultChecked={product ? product.isAvailable : true}
+					/>
+				)}
+				<Switch
+					name="isFeatured"
+					label="Show on the home page"
+					description="Up to three featured products appear under 'A few favourites'."
+					defaultChecked={product?.isFeatured ?? false}
+				/>
+				{/* The three switches that make an ordinary product a made-to-order
+				    one. Kept apart because they do not always travel together:
+				    personalised cookies are made to a brief and still have a price,
+				    a dessert table is priced on request without anybody sending a
+				    picture, and a cupcake takes a flavour of its own without being
+				    either. */}
+				<Switch
+					name="priceOnRequest"
+					label="Price on request"
+					description="For work you price after seeing the brief. The shop shows 'Price on request' instead of a number, the item adds nothing to the customer's total, and you set the price on the order once it comes in. Starting prices for it go under Price, above."
+					checked={priceOnRequest}
+					onChange={(event) => setPriceOnRequest(event.target.checked)}
+				/>
+				<Switch
+					name="wantsBrief"
+					label="Ask for photos and a link"
+					description="Adds an inspiration photo upload and a link field to this product's page. It also turns the note below into the brief itself, which asks for a paragraph rather than a line — so the note stays on whatever the switch under it says."
+					checked={wantsBrief}
+					onChange={(event) => setWantsBrief(event.target.checked)}
+				/>
+				{wantsBrief ? (
+					<Field
+						label="What the photos are of"
+						hint="The grey line under the photo picker. The usual wording talks about a cake, so reword it here for the things that aren't one."
+						error={errors.inspirationHint}>
+						{(props) => (
+							<Input
+								{...props}
+								value={inspirationHint}
+								onChange={(event) => setInspirationHint(event.target.value)}
+								placeholder="A cake you've seen and loved, the colour, design, etc."
+								invalid={Boolean(errors.inspirationHint)}
+							/>
+						)}
+					</Field>
+				) : null}
+				<Switch
+					name="wantsCustomFlavour"
+					label="Ask for a flavour of their own"
+					description="Adds a custom flavour box, and a question about the frosting, to this product's page. For the things you'll make in a flavour that isn't on the menu — not for the ones that come how they come."
+					defaultChecked={product?.wantsCustomFlavour ?? false}
+				/>
+				{/* Not behind either switch, because it is read by both of them and by
+				    the note box as well. Blank on almost everything, and the sentences
+				    say "cake" when it is. */}
+				<Field
+					label="What the questions call this"
+					hint='One word, singular. The questions say "cake" unless you change it: "Custom cake flavour", "writing on cakes", "decorating the cakes". Put "cupcake" here and they all follow. Leave blank for cake.'
+					error={errors.briefNoun}>
+					{(props) => (
+						<Input
+							{...props}
+							value={briefNoun}
+							onChange={(event) => setBriefNoun(event.target.value)}
+							placeholder="cake"
+							invalid={Boolean(errors.briefNoun)}
+						/>
+					)}
+				</Field>
+				{/* Only offered where there is one list to put numbers beside. With
+				    two, the thing being counted is a combination rather than a
+				    flavour, and the custom cake has a hundred and sixty of them. */}
+				{product && product.variants.length > 0 && product.optionGroups.length <= 1 ? (
+					<Switch
+						name="mixVariants"
+						label={`Let them order several ${product.variantLabel.toLowerCase()}s at once`}
+						description={`Shows every ${product.variantLabel.toLowerCase()} at once with a number beside each, instead of one at a time, and puts a separate line in the basket for each one they pick. For the things people buy a few kinds of, like a box of cupcakes. Not for sizes: nobody orders half a six inch cake and half an eight.`}
+						defaultChecked={product.mixVariants}
+					/>
+				) : null}
+				{/* The odd one out, and the reason it is controlled rather than
+				    defaulted: this one starts on. Every product has asked for a
+				    note since the shop opened, so the switch is here to take the
+				    question away rather than to add it. */}
+				<Switch
+					name="wantsNote"
+					label={'Ask "Anything to add?"'}
+					description="The note box at the bottom of the product page. On for almost everything — turn it off for the things that come how they come, where inviting writing on top only invites a request you have to turn down."
+					checked={wantsNote}
+					onChange={(event) => setWantsNote(event.target.checked)}
+				/>
+				{wantsNote ? (
+					<div className="grid gap-5 sm:grid-cols-2">
+						<Field
+							label="What the note box asks"
+							hint="The grey line under the label. Leave blank for the usual wording."
+							error={errors.noteHint}>
+							{(props) => (
+								<Input
+									{...props}
+									value={noteHint}
+									onChange={(event) => setNoteHint(event.target.value)}
+									placeholder="Anything I should know about this one."
+									invalid={Boolean(errors.noteHint)}
+								/>
+							)}
+						</Field>
+						<Field
+							label="The example inside it"
+							hint="The greyed-out example in the empty box. Leave blank for the usual one."
+							error={errors.notePlaceholder}>
+							{(props) => (
+								<Input
+									{...props}
+									value={notePlaceholder}
+									onChange={(event) => setNotePlaceholder(event.target.value)}
+									placeholder="e.g. no sprinkles on the pink ones"
+									invalid={Boolean(errors.notePlaceholder)}
+								/>
+							)}
+						</Field>
+					</div>
+				) : null}
+				<Field
+					label="Note when unavailable"
+					hint='Shown on the card instead of "Sold out", e.g. "Back in December".'
+					error={errors.availabilityNote}>
+					{(props) => (
+						<Input
+							{...props}
+							name="availabilityNote"
+							defaultValue={product?.availabilityNote ?? ""}
+						/>
+					)}
+				</Field>
+			</div>
+		</AdminCard>
+	);
+}
+
+/** What the product contains, or what every one of its variants does. */
+function AllergensCard({
+	product,
+	sellsVariants,
+}: {
+	product: Product | null;
+	sellsVariants: boolean;
+}) {
+	return (
+		<AdminCard title={sellsVariants ? "Allergens in every variant" : "Allergens"}>
+			<p className="text-cocoa-soft mb-4 text-sm">
+				{sellsVariants
+					? "Tick what every one of them contains. Anything only one of them has — walnuts in the carrot one — goes under Extra allergens on that option, not here."
+					: "Tick anything this contains. Shown on the product page."}
+			</p>
+			<div className="grid gap-3 sm:grid-cols-3">
+				{ALLERGENS.map((allergen) => (
+					<Checkbox
+						key={allergen}
+						name="allergens"
+						value={allergen}
+						label={ALLERGEN_LABELS[allergen]}
+						defaultChecked={product?.allergens.includes(allergen) ?? false}
+					/>
+				))}
+			</div>
+		</AdminCard>
 	);
 }
 

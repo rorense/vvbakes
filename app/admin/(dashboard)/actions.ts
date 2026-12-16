@@ -104,6 +104,29 @@ async function revalidateCatalogue(): Promise<void> {
 
 type State = FormState;
 
+/**
+ * Reads the form's list fields, in the order given, or says which one could
+ * not be read.
+ *
+ * The admin forms send each list (bundle prices, variants, questions) as one
+ * hidden field of JSON, and a field that is missing altogether reads as an
+ * empty list. Each pair is the field and what to call it in the message.
+ */
+function readJsonFields<K extends string>(
+	formData: FormData,
+	fields: ReadonlyArray<readonly [K, string]>,
+): { values: Record<K, unknown> } | { error: string } {
+	const values = {} as Record<K, unknown>;
+	for (const [name, what] of fields) {
+		try {
+			values[name] = JSON.parse(String(formData.get(name) ?? "[]"));
+		} catch {
+			return { error: `${what} couldn't be read. Please try again.` };
+		}
+	}
+	return { values };
+}
+
 // ---------------------------------------------------------------------------
 // Products
 // ---------------------------------------------------------------------------
@@ -111,44 +134,18 @@ type State = FormState;
 export async function saveProduct(_previous: State, formData: FormData): Promise<State> {
 	await requireAdmin();
 
-	let tiers: unknown = [];
-	try {
-		tiers = JSON.parse(String(formData.get("tiers") ?? "[]"));
-	} catch {
-		return fail("The bundle prices couldn't be read. Please try again.");
-	}
-
-	let priceGuide: unknown = [];
-	try {
-		priceGuide = JSON.parse(String(formData.get("priceGuide") ?? "[]"));
-	} catch {
-		return fail("The price guide couldn't be read. Please try again.");
-	}
-
-	let variants: unknown = [];
-	let optionGroups: unknown = [];
-	let removedVariants: unknown = [];
-	try {
-		variants = JSON.parse(String(formData.get("variants") ?? "[]"));
-		optionGroups = JSON.parse(String(formData.get("optionGroups") ?? "[]"));
-		removedVariants = JSON.parse(String(formData.get("removedVariants") ?? "[]"));
-	} catch {
-		return fail("The variants couldn't be read. Please try again.");
-	}
-
-	let extras: unknown = [];
-	try {
-		extras = JSON.parse(String(formData.get("extras") ?? "[]"));
-	} catch {
-		return fail("The extras couldn't be read. Please try again.");
-	}
-
-	let galleryImagePaths: unknown = [];
-	try {
-		galleryImagePaths = JSON.parse(String(formData.get("galleryImagePaths") ?? "[]"));
-	} catch {
-		return fail("The extra photos couldn't be read. Please try again.");
-	}
+	const lists = readJsonFields(formData, [
+		["tiers", "The bundle prices"],
+		["priceGuide", "The price guide"],
+		["variants", "The variants"],
+		["optionGroups", "The variants"],
+		["removedVariants", "The variants"],
+		["extras", "The extras"],
+		["galleryImagePaths", "The extra photos"],
+	]);
+	if ("error" in lists) return fail(lists.error);
+	const { tiers, priceGuide, variants, optionGroups, removedVariants, extras, galleryImagePaths } =
+		lists.values;
 
 	const parsed = productSchema.safeParse({
 		id: formData.get("id") || undefined,
@@ -799,19 +796,12 @@ export async function saveSettings(_previous: State, formData: FormData): Promis
 
 	// One hidden field holding the whole list, the same way the product form
 	// submits its variants.
-	let faqs: unknown = [];
-	try {
-		faqs = JSON.parse(String(formData.get("faqs") ?? "[]"));
-	} catch {
-		return fail("The questions couldn't be read. Please try again.");
-	}
-
-	let reviews: unknown = [];
-	try {
-		reviews = JSON.parse(String(formData.get("reviews") ?? "[]"));
-	} catch {
-		return fail("The reviews couldn't be read. Please try again.");
-	}
+	const lists = readJsonFields(formData, [
+		["faqs", "The questions"],
+		["reviews", "The reviews"],
+	]);
+	if ("error" in lists) return fail(lists.error);
+	const { faqs, reviews } = lists.values;
 
 	const parsed = settingsSchema.safeParse({
 		businessName: formData.get("businessName") ?? "",
