@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE_NAME } from "@/lib/constants";
 import { cn } from "@/lib/cn";
-import { getCatalogue, getSettings } from "@/lib/queries";
+import { getSettings, readCatalogue } from "@/lib/queries";
 import { SITE_CITY, catalogueItemListJsonLd } from "@/lib/seo";
 import { ACCENT_BG } from "@/lib/types";
 import { JsonLd } from "@/components/site/JsonLd";
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ShopPage() {
-	const [catalogue, settings] = await Promise.all([getCatalogue(), getSettings()]);
+	const [catalogue, settings] = await Promise.all([readCatalogue(), getSettings()]);
 
 	if (catalogue.length === 0) {
 		return (

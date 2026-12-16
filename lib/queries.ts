@@ -95,8 +95,13 @@ export const getSettings = cache(async (): Promise<SiteSettings> => {
 	return toSettings(data);
 });
 
-/** The categories, or a thrown error. Pages want `getCategories`, which cannot throw. */
-async function readCategories(): Promise<Category[]> {
+/**
+ * The categories, or a thrown error.
+ *
+ * The shop pages use this one, for the reason given at `readCatalogue`. Pages
+ * that can live without the categories want `getCategories`, which cannot throw.
+ */
+export const readCategories = cache(async (): Promise<Category[]> => {
 	if (isDemoMode()) return DEMO_CATEGORIES;
 
 	const supabase = createPublicClient();
@@ -107,7 +112,7 @@ async function readCategories(): Promise<Category[]> {
 
 	if (error) throw new Error("[vvbakes] could not read categories", { cause: error });
 	return (data ?? []).map(toCategory);
-}
+});
 
 export const getCategories = cache(async (): Promise<Category[]> => {
 	try {
@@ -193,8 +198,8 @@ export const getInstagramPosts = cache(async (): Promise<InstagramPost[]> => {
 // Extras have no query of their own: they belong to a product and ride in on
 // `PRODUCT_SELECT`, the same way a product's bundle prices and flavours do.
 
-/** Every product, or a thrown error. Pages want `getProducts`, which cannot throw. */
-async function readProducts(): Promise<Product[]> {
+/** Every product, or a thrown error. See `readCatalogue` for who wants which. */
+const readProducts = cache(async (): Promise<Product[]> => {
 	if (isDemoMode()) return DEMO_PRODUCTS;
 
 	const supabase = createPublicClient();
@@ -205,7 +210,7 @@ async function readProducts(): Promise<Product[]> {
 
 	if (error) throw new Error("[vvbakes] could not read products", { cause: error });
 	return (data ?? []).map(toProduct);
-}
+});
 
 const getProducts = cache(async (): Promise<Product[]> => {
 	try {
@@ -235,6 +240,11 @@ export async function getProductSlugs(): Promise<string[]> {
 	return (data ?? []).map((row) => row.slug);
 }
 
+/**
+ * One product, or null when no product has that slug, or a thrown error when
+ * the read fails. Null sends the page to a 404, so it must mean "no such
+ * product" and nothing else: see `readCatalogue`.
+ */
 export const getProductBySlug = cache(async (slug: string): Promise<Product | null> => {
 	if (isDemoMode()) return DEMO_PRODUCTS.find((product) => product.slug === slug) ?? null;
 
@@ -245,11 +255,17 @@ export const getProductBySlug = cache(async (slug: string): Promise<Product | nu
 		.eq("slug", slug)
 		.maybeSingle();
 
-	if (error || !data) return null;
-	return toProduct(data);
+	if (error) throw new Error("[vvbakes] could not read a product", { cause: error });
+	return data ? toProduct(data) : null;
 });
 
-/** Categories with their products attached, ready for the shop page. */
+/**
+ * Categories with their products attached, or an empty shop when the read fails.
+ *
+ * For callers that are better off carrying on: the admin's purge list, which
+ * has a pattern to fall back on, and the build's list of pages to prerender,
+ * which renders on first request instead. The shop pages want `readCatalogue`.
+ */
 export const getCatalogue = cache(async (): Promise<CategoryWithProducts[]> => {
 	const [categories, products] = await Promise.all([getCategories(), getProducts()]);
 	return groupCatalogue(categories, products);
@@ -259,15 +275,22 @@ export const getCatalogue = cache(async (): Promise<CategoryWithProducts[]> => {
  * The same catalogue, except that a failed read throws instead of reading as a
  * shop with nothing in it.
  *
- * For the sitemap. A page that renders an empty shop during an outage is a bad
- * minute; a sitemap that answers 200 with no products tells every crawler that
- * reads it the shop has none, and they act on that. A thrown error answers 500,
- * which crawlers retry rather than believe.
+ * For the sitemap and the shop pages. A sitemap that answers 200 with no
+ * products tells every crawler that reads it the shop has none, and they act
+ * on that; a thrown error answers 500, which crawlers retry rather than believe.
+ *
+ * The shop pages are cached for an hour, and an empty answer used to be cached
+ * with them: one failed read at regeneration time left an empty shop, a 404
+ * category or a 404 product up for the hour. A render that throws is not
+ * cached, so the last good copy keeps being served and the next request tries
+ * again. A URL with no good copy yet, a product added since the last deploy and
+ * not visited, answers 500. Next sends that as plain text for a cached page, not
+ * through app/(site)/error.tsx; checked on a production build on 2026-12-17.
  */
-export async function readCatalogue(): Promise<CategoryWithProducts[]> {
+export const readCatalogue = cache(async (): Promise<CategoryWithProducts[]> => {
 	const [categories, products] = await Promise.all([readCategories(), readProducts()]);
 	return groupCatalogue(categories, products);
-}
+});
 
 function groupCatalogue(categories: Category[], products: Product[]): CategoryWithProducts[] {
 	const grouped = categories.map((category) => ({
@@ -295,9 +318,10 @@ function groupCatalogue(categories: Category[], products: Product[]): CategoryWi
 }
 
 /**
- * One category and everything in it, for its own page.
+ * One category and everything in it, for its own page, or null when there is
+ * no such category. A failed read throws, for the reason at `readCatalogue`.
  *
- * Built on `getCatalogue` rather than querying the category alone, so it
+ * Built on `readCatalogue` rather than querying the category alone, so it
  * inherits the same two rules: an empty category is not in the list, and the
  * synthetic "More treats" group that catches orphaned products is. That second
  * one matters — a product whose category was deleted is still reachable from
@@ -306,7 +330,7 @@ function groupCatalogue(categories: Category[], products: Product[]): CategoryWi
  */
 export const getCategoryBySlug = cache(
 	async (slug: string): Promise<CategoryWithProducts | null> => {
-		const catalogue = await getCatalogue();
+		const catalogue = await readCatalogue();
 		return catalogue.find((category) => category.slug === slug) ?? null;
 	},
 );

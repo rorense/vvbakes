@@ -1,7 +1,7 @@
 import { productImageUrl } from "@/lib/images";
 import { OG_CONTENT_TYPE, OG_SIZE, SITE_CARD, shareCard } from "@/lib/og";
 import { priceRule } from "@/lib/pricing";
-import { getCategories, getProductBySlug } from "@/lib/queries";
+import { getProductBySlug, readCategories } from "@/lib/queries";
 
 /**
  * A card per product: its photo in the arch, its name as the headline.
@@ -28,7 +28,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
 		return shareCard(SITE_CARD);
 	}
 
-	const categories = await getCategories();
+	const categories = await readCategories();
 	const category = categories.find((one) => one.id === product.categoryId);
 
 	return shareCard({

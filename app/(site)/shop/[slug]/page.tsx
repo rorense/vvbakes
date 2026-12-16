@@ -6,11 +6,11 @@ import { SITE_NAME, siteUrl } from "@/lib/constants";
 import { productImageUrl } from "@/lib/images";
 import { afterMinimumRows, formatPrice } from "@/lib/pricing";
 import {
-	getCategories,
 	getProductBySlug,
 	getProductRatings,
 	getProductSlugs,
 	getSettings,
+	readCategories,
 } from "@/lib/queries";
 import { SITE_CITY, localityLine, productDescription, productJsonLd } from "@/lib/seo";
 import { JsonLd } from "@/components/site/JsonLd";
@@ -107,7 +107,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 	const { slug } = await params;
 	const [product, categories, settings, ratings] = await Promise.all([
 		getProductBySlug(slug),
-		getCategories(),
+		readCategories(),
 		getSettings(),
 		getProductRatings(),
 	]);

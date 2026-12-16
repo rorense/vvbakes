@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SITE_NAME, siteUrl } from "@/lib/constants";
-import { getCatalogue, getCategoryBySlug, getCategorySlugs, getSettings } from "@/lib/queries";
+import { getCategoryBySlug, getCategorySlugs, getSettings, readCatalogue } from "@/lib/queries";
 import { SITE_CITY, categoryJsonLd, categoryDescription } from "@/lib/seo";
 import { ACCENT_BG } from "@/lib/types";
 import { cn } from "@/lib/cn";
@@ -71,12 +71,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 	const { slug } = await params;
 	const [category, catalogue, settings] = await Promise.all([
 		getCategoryBySlug(slug),
-		getCatalogue(),
+		readCatalogue(),
 		getSettings(),
 	]);
 
 	// A category with nothing in it is a 404 rather than an empty page. It has
-	// nothing to rank for and nothing to show, and `getCatalogue` already drops
+	// nothing to rank for and nothing to show, and `readCatalogue` already drops
 	// it from the menu, so a page for it would be the one place on the site
 	// claiming it exists.
 	if (!category || category.products.length === 0) notFound();
