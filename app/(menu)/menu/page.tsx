@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { instagramUrl } from "@/lib/constants";
-import { getPrivateSettings } from "@/lib/orders";
+import { privateSettingsOrNone } from "@/lib/orders";
 import styles from "./menu.module.css";
 
 /**
@@ -47,7 +47,7 @@ const MENU_ITEMS: ReadonlyArray<{
 export const revalidate = 3600;
 
 export default async function MenuPage() {
-	const { bankAccountName, bankAccountNumber } = await getPrivateSettings();
+	const { bankAccountName, bankAccountNumber } = await privateSettingsOrNone();
 
 	// Whatever is actually filled in. A missing one is left out rather than
 	// printed as a blank row, and if the read fails entirely the section goes

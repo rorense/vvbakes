@@ -13,7 +13,7 @@ import { todayIn } from "@/lib/dates";
 import { sendOrderEmail } from "@/lib/email";
 import { inspirationImagePath } from "@/lib/images";
 import { ORDER_SELECT, toOrder } from "@/lib/mappers";
-import { clientIp, getPrivateSettings, hashIp } from "@/lib/orders";
+import { clientIp, hashIp, privateSettingsOrNone } from "@/lib/orders";
 import { getSettings } from "@/lib/queries";
 import { recordAttempt } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -331,7 +331,7 @@ async function notify(orderId: string): Promise<void> {
 		if (!data) return;
 
 		const order = toOrder(data);
-		const [settings, privateSettings] = await Promise.all([getSettings(), getPrivateSettings()]);
+		const [settings, privateSettings] = await Promise.all([getSettings(), privateSettingsOrNone()]);
 
 		await Promise.all([
 			sendOrderEmail({ template: "new-order-owner", order, settings, privateSettings }),

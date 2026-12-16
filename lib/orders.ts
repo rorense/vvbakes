@@ -2,7 +2,13 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { cache } from "react";
-import { ORDER_SELECT, toFeedback, toOrder, toPrivateSettings } from "./mappers";
+import {
+	NO_PRIVATE_SETTINGS,
+	ORDER_SELECT,
+	toFeedback,
+	toOrder,
+	toPrivateSettings,
+} from "./mappers";
 import { createAdminClient } from "./supabase/admin";
 import { hasSupabaseConfig } from "./supabase/env";
 import type { Feedback, Order, PrivateSettings } from "./types";
@@ -94,16 +100,16 @@ export async function ratingsForFeedback(feedbackId: string): Promise<Record<str
  * Cached per request to match its sibling `getSettings`: several actions read
  * both side by side, and nothing writes these settings and then reads them back
  * in the same request.
+ *
+ * Throws when the read fails, rather than answering as if nothing were filled
+ * in. That answer used to reach the emails: the owner's new-order email was
+ * skipped as having no address, and a confirmation went out without the bank
+ * details, both looking exactly like a shop that had never set them. Callers
+ * that can do without them use `privateSettingsOrNone`, which still says so in
+ * the logs.
  */
 export const getPrivateSettings = cache(async (): Promise<PrivateSettings> => {
-	const empty: PrivateSettings = {
-		bankAccountName: null,
-		bankAccountNumber: null,
-		pickupAddress: null,
-		notificationEmail: null,
-	};
-
-	if (!hasSupabaseConfig()) return empty;
+	if (!hasSupabaseConfig()) return NO_PRIVATE_SETTINGS;
 
 	const supabase = createAdminClient();
 	const { data, error } = await supabase
@@ -112,9 +118,26 @@ export const getPrivateSettings = cache(async (): Promise<PrivateSettings> => {
 		.eq("id", 1)
 		.maybeSingle();
 
-	if (error || !data) return empty;
-	return toPrivateSettings(data);
+	if (error) throw new Error("[vvbakes] could not read private settings", { cause: error });
+	return data ? toPrivateSettings(data) : NO_PRIVATE_SETTINGS;
 });
+
+/**
+ * The private settings, or none of them when the read fails, logged.
+ *
+ * For the places that are still right without them: the menu card and the
+ * customer's status page leave the bank details out, the feedback email never
+ * uses them, and an order that has just been placed must not fail because its
+ * emails could not be addressed.
+ */
+export async function privateSettingsOrNone(): Promise<PrivateSettings> {
+	try {
+		return await getPrivateSettings();
+	} catch (error) {
+		console.error(error);
+		return NO_PRIVATE_SETTINGS;
+	}
+}
 
 /**
  * A salted, truncated hash of the caller's address.

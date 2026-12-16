@@ -352,6 +352,14 @@ export function toSettings(row: SettingsRow): SiteSettings {
 	};
 }
 
+/** Private settings with nothing filled in: a demo shop, or a missing row. */
+export const NO_PRIVATE_SETTINGS: PrivateSettings = {
+	bankAccountName: null,
+	bankAccountNumber: null,
+	pickupAddress: null,
+	notificationEmail: null,
+};
+
 export function toPrivateSettings(row: PrivateRow): PrivateSettings {
 	return {
 		bankAccountName: row.bank_account_name,

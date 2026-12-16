@@ -30,7 +30,7 @@ vi.mock("./queries", () => ({
 }));
 
 vi.mock("./orders", () => ({
-	getPrivateSettings: async () => ({ notificationEmail: "her@example.com" }),
+	privateSettingsOrNone: async () => ({ notificationEmail: "her@example.com" }),
 }));
 
 vi.mock("./supabase/env", () => ({ hasSupabaseConfig: () => true }));

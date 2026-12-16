@@ -14,7 +14,7 @@ import { allowedTransitions } from "@/lib/order-status";
 import { createClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { fail, ok, type FormState } from "@/lib/action-state";
-import type { OrderStatus } from "@/lib/types";
+import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/types";
 import { fieldErrorsOf, newOrderSchema, orderDetailsSchema, quoteSchema } from "@/lib/validation";
 
 type State = FormState;
@@ -82,14 +82,39 @@ export async function setOrderStatus(_previous: State, formData: FormData): Prom
 
 	// Email after the change, and never let it undo the change.
 	const template = EMAIL_FOR_STATUS[status];
+	let unsent = false;
 	if (template && updatedRow) {
 		const updated = toOrder(updatedRow);
-		const [settings, privateSettings] = await Promise.all([getSettings(), getPrivateSettings()]);
-		await sendOrderEmail({ template, order: updated, settings, privateSettings });
+		const shop = await shopSettings();
+		if (shop) await sendOrderEmail({ template, order: updated, ...shop });
+		else unsent = true;
 	}
 
 	revalidateOrder(id);
+	if (unsent) {
+		return fail(
+			`This order is now ${ORDER_STATUS_LABELS[status].toLowerCase()}, but the email didn't go: the shop's settings couldn't be read. Use "Send the latest email again" in a minute.`,
+		);
+	}
 	return ok();
+}
+
+/**
+ * Both halves of the settings, for an email, or null when either read fails.
+ *
+ * A confirmation without its bank details, or one sent with nothing at all
+ * where the shop's settings should be, is worse than no email: the customer
+ * pays nobody, or reads an empty message. So a failed read sends nothing and
+ * the action says so, and she sends it again once the database answers.
+ */
+async function shopSettings() {
+	try {
+		const [settings, privateSettings] = await Promise.all([getSettings(), getPrivateSettings()]);
+		return { settings, privateSettings };
+	} catch (error) {
+		console.error("[vvbakes] could not read settings for an order email", error);
+		return null;
+	}
 }
 
 /**
@@ -418,8 +443,11 @@ export async function resendEmail(_previous: State, formData: FormData): Promise
 
 	const template = EMAIL_FOR_STATUS[order.status] ?? "order-received";
 
-	const [settings, privateSettings] = await Promise.all([getSettings(), getPrivateSettings()]);
-	const result = await sendOrderEmail({ template, order, settings, privateSettings });
+	const shop = await shopSettings();
+	if (!shop) {
+		return fail("That email didn't send: the shop's settings couldn't be read. Please try again.");
+	}
+	const result = await sendOrderEmail({ template, order, ...shop });
 
 	revalidatePath(`/admin/orders/${id}`);
 

@@ -3,7 +3,7 @@ import "server-only";
 import { addDays, startOfDayIn, todayIn, type IsoDate } from "./dates";
 import { isEmailConfigured, sendOrderEmail } from "./email";
 import { ORDER_SELECT, toOrder } from "./mappers";
-import { getPrivateSettings } from "./orders";
+import { privateSettingsOrNone } from "./orders";
 import { getSettings } from "./queries";
 import { createAdminClient } from "./supabase/admin";
 import { hasSupabaseConfig } from "./supabase/env";
@@ -129,7 +129,7 @@ export async function sendFeedbackRequests(): Promise<FeedbackRequestResult> {
 		return { ok: true, skipped: "email is not configured" };
 	}
 
-	const [settings, privateSettings] = await Promise.all([getSettings(), getPrivateSettings()]);
+	const [settings, privateSettings] = await Promise.all([getSettings(), privateSettingsOrNone()]);
 	const { from, until } = askWindow(todayIn(settings.timezone), settings.timezone);
 
 	const supabase = createAdminClient();

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { formatDateLongWithTime } from "@/lib/dates";
-import { getOrderByToken, getPrivateSettings } from "@/lib/orders";
+import { getOrderByToken, privateSettingsOrNone } from "@/lib/orders";
 import { formatMoney } from "@/lib/pricing";
 import { getSettings } from "@/lib/queries";
 import {
@@ -64,7 +64,7 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ to
 	const order = await getOrderByToken(token);
 	if (!order) notFound();
 
-	const [settings, privateSettings] = await Promise.all([getSettings(), getPrivateSettings()]);
+	const [settings, privateSettings] = await Promise.all([getSettings(), privateSettingsOrNone()]);
 
 	// Bank details and the full street address only exist for a customer once
 	// their order has actually been confirmed. Before that there is nothing to

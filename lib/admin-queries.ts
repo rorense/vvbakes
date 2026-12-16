@@ -6,6 +6,7 @@ import type { IsoDate } from "./dates";
 import { OPEN_STATUSES } from "./order-status";
 import {
 	FEEDBACK_SELECT,
+	NO_PRIVATE_SETTINGS,
 	ORDER_SELECT,
 	PRODUCT_SELECT,
 	toCategory,
@@ -106,23 +107,24 @@ export const adminSettings = cache(async (): Promise<SiteSettings> => {
 	return toSettings(data);
 });
 
-/** Bank details and the street address. Only the dashboard and settings need these. */
+/**
+ * Bank details and the street address. Only the dashboard and settings need these.
+ *
+ * A failed read throws rather than coming back blank. The settings form is
+ * filled from this and saves all four fields, so a blank answer to a database
+ * hiccup, saved, would wipe the real bank details and the order notification
+ * address. A missing row is still blank: that is a shop that has not set them.
+ */
 export const adminPrivateSettings = cache(async (): Promise<PrivateSettings> => {
 	const supabase = await createClient();
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from("site_settings_private")
 		.select("*")
 		.eq("id", 1)
 		.maybeSingle();
 
-	return data
-		? toPrivateSettings(data)
-		: {
-				bankAccountName: null,
-				bankAccountNumber: null,
-				pickupAddress: null,
-				notificationEmail: null,
-			};
+	if (error) throw new Error("[vvbakes] could not read private settings", { cause: error });
+	return data ? toPrivateSettings(data) : NO_PRIVATE_SETTINGS;
 });
 
 export const adminRules = cache(async (): Promise<AvailabilityRule[]> => {
