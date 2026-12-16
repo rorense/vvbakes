@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/supabase/database.types";
 import { fail, ok, type FormState } from "@/lib/action-state";
 import {
 	blockRangeSchema,
@@ -650,10 +651,24 @@ export async function saveSettings(_previous: State, formData: FormData): Promis
 		return fail("Those settings couldn't be saved. Please try again.");
 	}
 
-	const faqError = await saveFaqs(supabase, input.faqs);
+	const faqError = await replaceList(
+		supabase,
+		"faqs",
+		"questions",
+		input.faqs.map((faq) => ({ question: faq.question, answer: faq.answer })),
+	);
 	if (faqError) return fail(faqError);
 
-	const reviewError = await saveReviews(supabase, input.reviews);
+	const reviewError = await replaceList(
+		supabase,
+		"reviews",
+		"reviews",
+		input.reviews.map((review) => ({
+			author: review.author,
+			body: review.body,
+			detail: review.detail,
+		})),
+	);
 	if (reviewError) return fail(reviewError);
 
 	await revalidateCatalogue();
@@ -662,58 +677,38 @@ export async function saveSettings(_previous: State, formData: FormData): Promis
 }
 
 /**
- * Brings the home page's questions into line with what the form submitted.
+ * Brings the home page's questions, or its reviews, into line with what the
+ * form submitted, numbered in the order the list was given.
  *
- * Replaced wholesale rather than diffed: nothing anywhere points at an faq, so a
- * row has no identity to preserve, and the order of the list is the order on the
- * page. Deleting first means a question the owner removed is gone even if the
- * list now ends up empty.
+ * Replaced wholesale rather than diffed: nothing anywhere points at a question
+ * or a review, so a row has no identity to preserve, and the order of the list
+ * is the order on the page. Deleting first means a row the owner removed is
+ * gone even if the list now ends up empty.
+ *
+ * `what` names the list in the message she sees if it fails.
  */
-async function saveFaqs(
+async function replaceList<T extends "faqs" | "reviews">(
 	supabase: Awaited<ReturnType<typeof createClient>>,
-	faqs: Array<{ question: string; answer: string }>,
+	table: T,
+	what: string,
+	rows: Array<Omit<Database["public"]["Tables"][T]["Insert"], "sort_order">>,
 ): Promise<string | null> {
+	const failed = `The settings saved, but the ${what} didn't. Please try again.`;
+
 	// PostgREST refuses an unfiltered delete, so this says "every row" the long
 	// way round.
-	const { error: clearError } = await supabase.from("faqs").delete().not("id", "is", null);
-	if (clearError) return "The settings saved, but the questions didn't. Please try again.";
+	const { error: clearError } = await supabase.from(table).delete().not("id", "is", null);
+	if (clearError) return failed;
 
-	if (faqs.length === 0) return null;
+	if (rows.length === 0) return null;
 
-	const { error } = await supabase.from("faqs").insert(
-		faqs.map((faq, index) => ({
-			question: faq.question,
-			answer: faq.answer,
-			sort_order: index + 1,
-		})),
+	const { error } = await supabase.from(table).insert(
+		// Cast because the client's types cannot follow a table name that is
+		// itself generic. The columns are still checked: `rows` is typed from `T`,
+		// so each caller builds its rows against the right table.
+		rows.map((row, index) => ({ ...row, sort_order: index + 1 })) as never,
 	);
-	if (error) return "The settings saved, but the questions didn't. Please try again.";
-
-	return null;
-}
-
-/**
- * The same arrangement for the reviews: replaced outright, ordered by position
- * in the list.
- */
-async function saveReviews(
-	supabase: Awaited<ReturnType<typeof createClient>>,
-	reviews: Array<{ author: string; body: string; detail: string | null }>,
-): Promise<string | null> {
-	const { error: clearError } = await supabase.from("reviews").delete().not("id", "is", null);
-	if (clearError) return "The settings saved, but the reviews didn't. Please try again.";
-
-	if (reviews.length === 0) return null;
-
-	const { error } = await supabase.from("reviews").insert(
-		reviews.map((review, index) => ({
-			author: review.author,
-			body: review.body,
-			detail: review.detail,
-			sort_order: index + 1,
-		})),
-	);
-	if (error) return "The settings saved, but the reviews didn't. Please try again.";
+	if (error) return failed;
 
 	return null;
 }
