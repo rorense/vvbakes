@@ -92,6 +92,13 @@ describe("the inspiration link on an order line", () => {
  * rather than a save the admin refuses.
  */
 function parseMaxQty(maxQty: unknown) {
+	return parseProduct({
+		extras: [{ name: "Candles", description: "", priceCents: "3", maxQty, isAvailable: true }],
+	});
+}
+
+/** The product form as an untouched new product submits it, with overrides. */
+function parseProduct(overrides: Record<string, unknown>) {
 	return productSchema.safeParse({
 		name: "Cupcakes",
 		slug: "cupcakes",
@@ -125,7 +132,8 @@ function parseMaxQty(maxQty: unknown) {
 		removeVariants: false,
 		optionGroups: [],
 		variants: [],
-		extras: [{ name: "Candles", description: "", priceCents: "3", maxQty, isAvailable: true }],
+		extras: [],
+		...overrides,
 	});
 }
 
@@ -147,6 +155,41 @@ describe("how many of an extra one item may carry", () => {
 		expect(parseMaxQty("100").success).toBe(false);
 		expect(parseMaxQty("0").success).toBe(false);
 		expect(parseMaxQty("2.5").success).toBe(false);
+	});
+});
+
+describe("which options a combination is made of", () => {
+	const option = (name: string) => ({ name, imagePath: "", allergens: [], isAvailable: true });
+	const groups = [
+		{ name: "Size", options: [option("6 inch"), option("8 inch")] },
+		{ name: "Flavour", options: [option("Pandan"), option("Chocolate")] },
+	];
+	const combination = (options: number[]) => ({
+		name: "6 inch Pandan",
+		unitPriceCents: "45",
+		imagePath: "",
+		allergens: [],
+		isAvailable: true,
+		minPerOrder: "",
+		options,
+	});
+	const parse = (options: number[]) =>
+		parseProduct({ optionGroups: groups, variants: [combination(options)] });
+
+	it("takes one option from every group", () => {
+		expect(parse([0, 1]).success).toBe(true);
+	});
+
+	// saveVariants is never handed a combination short of a group, because this
+	// refuses it first. That is why its leftover-link check only runs when it is
+	// called directly; see tests/save-variants.test.ts.
+	it("refuses a combination that skips a group, or names one twice", () => {
+		expect(parse([0]).success).toBe(false);
+		expect(parse([0, 1, 0]).success).toBe(false);
+	});
+
+	it("refuses an option a group does not have", () => {
+		expect(parse([0, 2]).success).toBe(false);
 	});
 });
 

@@ -280,6 +280,32 @@ describe("saveVariants against the real schema", () => {
 		expect(left.rows).toHaveLength(0);
 	});
 
+	// The form cannot send this: productSchema refuses a combination that skips
+	// a group (lib/validation.test.ts). And dropping a whole group never needs
+	// it either, because the cascade has already taken that group's links. So
+	// this is the only way to reach the check in staleCombinations for a link
+	// the submission no longer names. It keeps the links exactly what was sent,
+	// whoever calls saveVariants.
+	it("drops a link the submission no longer names, even from a group that stays", async () => {
+		const { id, groups, variants } = await aCake("short");
+		const linksBefore = await linkAddresses(id);
+
+		const short = variants.map((variant, index) =>
+			index === 0 ? { ...variant, options: [0] } : variant,
+		);
+		const { message } = await save(id, groups, short);
+
+		expect(message).toBeNull();
+		expect(await combos(id)).toMatchObject([
+			{ id: variants[0]!.id, options: "6 inch" },
+			{ id: variants[1]!.id, options: "6 inch | Chocolate" },
+			{ id: variants[2]!.id, options: "8 inch | Pandan" },
+			{ id: variants[3]!.id, options: "8 inch | Chocolate" },
+		]);
+		// Only the short one was rewritten.
+		expect((await linkAddresses(id)).filter((at) => linksBefore.includes(at))).toHaveLength(6);
+	});
+
 	it("leaves a past order pointing at its combination, which can still be ordered", async () => {
 		const { id, groups, variants } = await aCake("ordered");
 		const orderId = await order(id, variants[2]!.id!);
