@@ -153,7 +153,23 @@ export function hashIp(ip: string | null): string | null {
 	return createHash("sha256").update(`${salt}:${ip}`).digest("hex").slice(0, 32);
 }
 
-/** The client address, as far as the proxy in front of us reports it. */
+/**
+ * The client address, as Vercel reports it. The sign-in, order and feedback
+ * rate limits are all keyed on this.
+ *
+ * Trusting the first `x-forwarded-for` entry is safe only because Vercel writes
+ * that header itself: its request-headers doc says it overwrites the header and
+ * does not forward outside addresses, to prevent IP spoofing. Checked against
+ * the doc on 2026-12-17, not by experiment. `x-vercel-forwarded-for` is
+ * documented as the same value, so reading it instead would change nothing.
+ *
+ * That holds while requests reach Vercel directly. The domain's DNS is on
+ * Cloudflare with proxying off. If that proxy is ever switched on, Vercel sees
+ * Cloudflare's addresses instead of the visitors', every customer shares a
+ * handful of them, and a busy few minutes trips the order limit for everyone.
+ * Reading Cloudflare's own `cf-connecting-ip` is no fix on its own: anyone can
+ * send that header when Cloudflare is not in front.
+ */
 export function clientIp(headers: Headers): string | null {
 	const forwarded = headers.get("x-forwarded-for");
 	if (forwarded) {
