@@ -7,21 +7,13 @@ import { Button } from "@/components/ui/Button";
 import { FormError, Input } from "@/components/ui/Form";
 import { HairlineList, HairlineRow } from "@/components/ui/HairlineList";
 import { useToastOnResult } from "@/components/ui/Toast";
+import type { MenuChoice } from "@/lib/menu-choices";
 
 /** A line already on the order, as the form needs it. */
 export interface EditableLine {
 	id: string;
 	label: string;
 	qty: number;
-}
-
-/** One thing off the menu that can be added: a product, or one flavour of it. */
-export interface MenuChoice {
-	label: string;
-	productId: string;
-	variantId: string | null;
-	/** What a new line starts at, and the step the quantity box moves in. */
-	step: number;
 }
 
 /**

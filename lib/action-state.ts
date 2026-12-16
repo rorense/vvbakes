@@ -1,4 +1,4 @@
-import type { ActionResult } from "./types";
+import { actionError, actionOk, type ActionResult } from "./types";
 
 /**
  * The shape every form action returns, and its initial value.
@@ -16,6 +16,16 @@ export interface FormState<T = undefined> {
 
 /** Typed `never` so it can start any form, whatever that form's success carries. */
 export const EMPTY_FORM_STATE: FormState<never> = { result: null };
+
+/** A failed action, ready to return: the message and any per-field errors. */
+export function fail(error: string, fieldErrors?: Record<string, string>): FormState {
+	return { result: actionError(error, fieldErrors) };
+}
+
+/** A successful action that carries nothing back. */
+export function ok(): FormState {
+	return { result: actionOk() };
+}
 
 /** The field errors from a failed action, or an empty object. */
 export function fieldErrorsFrom(state: FormState<unknown>): Record<string, string> {

@@ -3,8 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import type { FormState } from "@/lib/action-state";
-import { actionError, actionOk } from "@/lib/types";
+import { fail, ok, type FormState } from "@/lib/action-state";
 import {
 	blockRangeSchema,
 	categorySchema,
@@ -104,14 +103,6 @@ async function revalidateCatalogue(): Promise<void> {
 }
 
 type State = FormState;
-
-function fail(error: string, fieldErrors?: Record<string, string>): State {
-	return { result: actionError(error, fieldErrors) };
-}
-
-function ok(): State {
-	return { result: actionOk() };
-}
 
 // ---------------------------------------------------------------------------
 // Products

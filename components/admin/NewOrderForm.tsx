@@ -8,7 +8,8 @@ import { FormError } from "@/components/ui/Form";
 import { HairlineList } from "@/components/ui/HairlineList";
 import { AdminCard } from "./AdminShell";
 import { DetailsFields } from "./OrderDetails";
-import { AddedRows, addedItems, MenuSearch, type Added, type MenuChoice } from "./OrderItemsEditor";
+import type { MenuChoice } from "@/lib/menu-choices";
+import { AddedRows, addedItems, MenuSearch, type Added } from "./OrderItemsEditor";
 
 /**
  * An order she took somewhere other than the shop, put in by hand.

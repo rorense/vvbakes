@@ -1,5 +1,13 @@
-import type { MenuChoice } from "@/components/admin/OrderItemsEditor";
 import type { Product } from "@/lib/types";
+
+/** One thing off the menu that can be added: a product, or one flavour of it. */
+export interface MenuChoice {
+	label: string;
+	productId: string;
+	variantId: string | null;
+	/** What a new line starts at, and the step the quantity box moves in. */
+	step: number;
+}
 
 /** "Cupcakes (Chocolate)", the way `edit_order_items` names a line in the trail. */
 export function lineLabel(productName: string, variantName: string | null): string {

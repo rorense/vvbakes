@@ -13,8 +13,8 @@ import { getSettings } from "@/lib/queries";
 import { allowedTransitions } from "@/lib/order-status";
 import { createClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/lib/supabase/database.types";
-import type { FormState } from "@/lib/action-state";
-import { actionError, actionOk, type OrderStatus } from "@/lib/types";
+import { fail, ok, type FormState } from "@/lib/action-state";
+import type { OrderStatus } from "@/lib/types";
 import { fieldErrorsOf, newOrderSchema, orderDetailsSchema, quoteSchema } from "@/lib/validation";
 
 type State = FormState;
@@ -41,20 +41,16 @@ export async function setOrderStatus(_previous: State, formData: FormData): Prom
 	const reason = String(formData.get("reason") ?? "").trim();
 
 	const order = await adminOrder(id);
-	if (!order) return { result: actionError("That order no longer exists.") };
+	if (!order) return fail("That order no longer exists.");
 
 	if (status === "confirmed" && order.totalCents === 0) {
-		return {
-			result: actionError(
-				"Put a price on this one first. Confirming sends the customer bank details and an amount, and right now that amount is nothing.",
-			),
-		};
+		return fail(
+			"Put a price on this one first. Confirming sends the customer bank details and an amount, and right now that amount is nothing.",
+		);
 	}
 
 	if (!allowedTransitions(order.status).includes(status)) {
-		return {
-			result: actionError(`An order that is already ${order.status} can't be moved to ${status}.`),
-		};
+		return fail(`An order that is already ${order.status} can't be moved to ${status}.`);
 	}
 
 	const supabase = await createClient();
@@ -75,7 +71,7 @@ export async function setOrderStatus(_previous: State, formData: FormData): Prom
 
 	if (error) {
 		console.error("[vvbakes] could not change order status", error);
-		return { result: actionError("That couldn't be saved. Please try again.") };
+		return fail("That couldn't be saved. Please try again.");
 	}
 
 	await supabase.from("order_events").insert({
@@ -92,10 +88,8 @@ export async function setOrderStatus(_previous: State, formData: FormData): Prom
 		await sendOrderEmail({ template, order: updated, settings, privateSettings });
 	}
 
-	revalidatePath("/admin/orders");
-	revalidatePath(`/admin/orders/${id}`);
-	revalidatePath("/admin");
-	return { result: actionOk() };
+	revalidateOrder(id);
+	return ok();
 }
 
 /**
@@ -114,11 +108,11 @@ export async function saveQuote(_previous: State, formData: FormData): Promise<S
 	});
 
 	if (!parsed.success) {
-		return { result: actionError("Use a price like 85 or 85.50.", fieldErrorsOf(parsed.error)) };
+		return fail("Use a price like 85 or 85.50.", fieldErrorsOf(parsed.error));
 	}
 
 	const order = await adminOrder(parsed.data.id);
-	if (!order) return { result: actionError("That order no longer exists.") };
+	if (!order) return fail("That order no longer exists.");
 
 	const total = order.subtotalCents + order.deliveryFeeCents + parsed.data.quoteCents;
 
@@ -128,7 +122,7 @@ export async function saveQuote(_previous: State, formData: FormData): Promise<S
 		.update({ quote_cents: parsed.data.quoteCents, total_cents: total })
 		.eq("id", order.id);
 
-	if (error) return { result: actionError("That price couldn't be saved. Please try again.") };
+	if (error) return fail("That price couldn't be saved. Please try again.");
 
 	await supabase.from("order_events").insert({
 		order_id: order.id,
@@ -137,7 +131,7 @@ export async function saveQuote(_previous: State, formData: FormData): Promise<S
 	});
 
 	revalidatePath(`/admin/orders/${order.id}`);
-	return { result: actionOk() };
+	return ok();
 }
 
 /**
@@ -183,14 +177,12 @@ export async function saveOrderDetails(_previous: State, formData: FormData): Pr
 
 	if (!parsed.success) {
 		const fieldErrors = fieldErrorsOf(parsed.error);
-		return {
-			result: actionError("Please check the highlighted fields and try again.", fieldErrors),
-		};
+		return fail("Please check the highlighted fields and try again.", fieldErrors);
 	}
 
 	const details = parsed.data;
 	const order = await adminOrder(details.id);
-	if (!order) return { result: actionError("That order no longer exists.") };
+	if (!order) return fail("That order no longer exists.");
 
 	// What the row is about to say, in the database's own names, so that the
 	// comparison below and the update are reading one object rather than two
@@ -248,14 +240,14 @@ export async function saveOrderDetails(_previous: State, formData: FormData): Pr
 		}
 	}
 
-	if (Object.keys(changes).length === 0) return { result: actionOk() };
+	if (Object.keys(changes).length === 0) return ok();
 
 	const supabase = await createClient();
 	const { error } = await supabase.from("orders").update(update).eq("id", order.id);
 
 	if (error) {
 		console.error("[vvbakes] could not save order details", error);
-		return { result: actionError("That couldn't be saved. Please try again.") };
+		return fail("That couldn't be saved. Please try again.");
 	}
 
 	await supabase.from("order_events").insert({
@@ -264,10 +256,8 @@ export async function saveOrderDetails(_previous: State, formData: FormData): Pr
 		data: { changes },
 	});
 
-	revalidatePath("/admin/orders");
-	revalidatePath(`/admin/orders/${order.id}`);
-	revalidatePath("/admin");
-	return { result: actionOk() };
+	revalidateOrder(order.id);
+	return ok();
 }
 
 /** The customer fields the details form and the new order form both send. */
@@ -282,6 +272,28 @@ function detailsFrom(formData: FormData) {
 		deliveryAddress: String(formData.get("deliveryAddress") ?? ""),
 		notes: String(formData.get("notes") ?? ""),
 	};
+}
+
+/**
+ * The `items` list the change-items and new-order forms send, as JSON, or
+ * undefined when it does not parse. Its shape is `edit_order_items`'s to check.
+ */
+function itemsFrom(formData: FormData): Json | undefined {
+	try {
+		return JSON.parse(String(formData.get("items") ?? "[]")) as Json;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Refreshes every admin page that shows an order: the list, the dashboard's
+ * week, and the order's own page when there is one yet.
+ */
+function revalidateOrder(id?: string): void {
+	revalidatePath("/admin/orders");
+	if (id !== undefined) revalidatePath(`/admin/orders/${id}`);
+	revalidatePath("/admin");
 }
 
 /**
@@ -319,22 +331,16 @@ export async function saveOrderItems(_previous: State, formData: FormData): Prom
 	await requireAdmin();
 
 	const id = String(formData.get("id") ?? "");
-	let items: Json;
-	try {
-		items = JSON.parse(String(formData.get("items") ?? "[]")) as Json;
-	} catch {
-		return { result: actionError("That couldn't be saved. Please try again.") };
-	}
+	const items = itemsFrom(formData);
+	if (items === undefined) return fail("That couldn't be saved. Please try again.");
 
 	const supabase = await createClient();
 	const { error } = await supabase.rpc("edit_order_items", { p_order_id: id, p_items: items });
 
-	if (error) return { result: actionError(itemError(error, "change order items")) };
+	if (error) return fail(itemError(error, "change order items"));
 
-	revalidatePath("/admin/orders");
-	revalidatePath(`/admin/orders/${id}`);
-	revalidatePath("/admin");
-	return { result: actionOk() };
+	revalidateOrder(id);
+	return ok();
 }
 
 /**
@@ -351,22 +357,13 @@ export async function createOrder(_previous: State, formData: FormData): Promise
 
 	const parsed = newOrderSchema.safeParse(detailsFrom(formData));
 	if (!parsed.success) {
-		return {
-			result: actionError(
-				"Please check the highlighted fields and try again.",
-				fieldErrorsOf(parsed.error),
-			),
-		};
+		return fail("Please check the highlighted fields and try again.", fieldErrorsOf(parsed.error));
 	}
 
-	let items: Json;
-	try {
-		items = JSON.parse(String(formData.get("items") ?? "[]")) as Json;
-	} catch {
-		return { result: actionError("That couldn't be saved. Please try again.") };
-	}
+	const items = itemsFrom(formData);
+	if (items === undefined) return fail("That couldn't be saved. Please try again.");
 	if (!Array.isArray(items) || items.length === 0) {
-		return { result: actionError("Add something off the menu first.") };
+		return fail("Add something off the menu first.");
 	}
 
 	const details = parsed.data;
@@ -384,15 +381,12 @@ export async function createOrder(_previous: State, formData: FormData): Promise
 	});
 
 	if (error || !id) {
-		return {
-			result: actionError(
-				error ? itemError(error, "create an order") : "That couldn't be saved. Please try again.",
-			),
-		};
+		return fail(
+			error ? itemError(error, "create an order") : "That couldn't be saved. Please try again.",
+		);
 	}
 
-	revalidatePath("/admin/orders");
-	revalidatePath("/admin");
+	revalidateOrder();
 	redirect(`/admin/orders/${id}`);
 }
 
@@ -408,10 +402,10 @@ export async function saveInternalNotes(_previous: State, formData: FormData): P
 		.update({ internal_notes: notes || null })
 		.eq("id", id);
 
-	if (error) return { result: actionError("Those notes couldn't be saved.") };
+	if (error) return fail("Those notes couldn't be saved.");
 
 	revalidatePath(`/admin/orders/${id}`);
-	return { result: actionOk() };
+	return ok();
 }
 
 /** Sends a customer email again, for when the first one bounced. */
@@ -420,7 +414,7 @@ export async function resendEmail(_previous: State, formData: FormData): Promise
 
 	const id = String(formData.get("id") ?? "");
 	const order = await adminOrder(id);
-	if (!order) return { result: actionError("That order no longer exists.") };
+	if (!order) return fail("That order no longer exists.");
 
 	const template = EMAIL_FOR_STATUS[order.status] ?? "order-received";
 
@@ -430,14 +424,12 @@ export async function resendEmail(_previous: State, formData: FormData): Promise
 	revalidatePath(`/admin/orders/${id}`);
 
 	if (!result.sent) {
-		return {
-			result: actionError(
-				result.skipped
-					? `Email isn't set up yet (${result.skipped}).`
-					: `That email didn't send: ${result.error ?? "unknown error"}`,
-			),
-		};
+		return fail(
+			result.skipped
+				? `Email isn't set up yet (${result.skipped}).`
+				: `That email didn't send: ${result.error ?? "unknown error"}`,
+		);
 	}
 
-	return { result: actionOk() };
+	return ok();
 }
