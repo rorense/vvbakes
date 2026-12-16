@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refuseUnlessCron } from "@/lib/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasSupabaseConfig } from "@/lib/supabase/env";
 
@@ -13,14 +14,8 @@ import { hasSupabaseConfig } from "@/lib/supabase/env";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-	const secret = process.env.CRON_SECRET;
-	if (!secret) {
-		return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 500 });
-	}
-
-	if (request.headers.get("authorization") !== `Bearer ${secret}`) {
-		return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-	}
+	const refused = refuseUnlessCron(request);
+	if (refused) return refused;
 
 	if (!hasSupabaseConfig()) {
 		return NextResponse.json({ ok: true, skipped: "supabase not configured" });
