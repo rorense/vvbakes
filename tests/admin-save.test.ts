@@ -25,6 +25,11 @@
  * lib/sync-rows.test.ts runs the real thing against a recording client and
  * asserts the order and the payloads. So a change to the sequence fails there,
  * even though it still would not fail here.
+ *
+ * And the whole of it now runs for real in tests/save-variants.test.ts, which
+ * calls `saveVariants` itself (moved to lib/save-variants.ts so it could be
+ * imported) against this same schema, signed in as the owner. Writing a
+ * combination's links before clearing the old ones fails five tests there.
  */
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, errorOf, type TestDb } from "./pg";
