@@ -1438,17 +1438,6 @@ function GroupFieldset({
 		update(group, { options: patchItem(groups[group]!.options, option, patch) });
 	};
 
-	// Rebuilt from ALLERGENS rather than pushed onto, so an option's list is
-	// always in the same order as the product's and the chips below it.
-	const toggleAllergen = (group: number, option: number, allergen: Allergen, on: boolean) => {
-		const current = groups[group]!.options[option]!.allergens;
-		updateOption(group, option, {
-			allergens: on
-				? ALLERGENS.filter((one) => one === allergen || current.includes(one))
-				: current.filter((one) => one !== allergen),
-		});
-	};
-
 	// How many rows the grid would have if this group gained one more option.
 	// Three flavours by three layer counts is nine prices to type; the same two
 	// groups with ten options each is a hundred, which is not a form any more.
@@ -1490,117 +1479,26 @@ function GroupFieldset({
 
 						<div className="flex flex-col gap-3">
 							{group.options.map((option, optionIndex) => (
-								<div
+								<OptionRow
 									key={option.key}
-									className="border-line flex flex-col gap-3 rounded-md border p-3">
-									<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-										<ImageUploader
-											size="sm"
-											slug={slug}
-											label={option.name || `this ${noun}`}
-											value={option.imagePath}
-											onChange={(path) =>
-												updateOption(groupIndex, optionIndex, { imagePath: path })
-											}
-										/>
-
-										<label className="flex flex-[2] flex-col gap-1">
-											<span className="text-cocoa-soft text-xs">Name</span>
-											<input
-												className="border-line bg-paper focus-visible:border-cocoa w-full rounded-md border px-3 py-2 text-base"
-												value={option.name}
-												placeholder={optionIndex === 0 && groupIndex === 0 ? "e.g. Chocolate" : ""}
-												onChange={(event) =>
-													updateOption(groupIndex, optionIndex, { name: event.target.value })
-												}
-											/>
-										</label>
-
-										<div className="flex items-center gap-2">
-											{/* One option can sell out without the rest of the product
-											    going with it, and takes every combination it is part of
-											    with it, so availability lives on the row. */}
-											<button
-												type="button"
-												aria-pressed={option.isAvailable}
-												onClick={() =>
-													updateOption(groupIndex, optionIndex, {
-														isAvailable: !option.isAvailable,
-													})
-												}
-												className={cn(
-													"rounded-pill min-h-11 border px-3 text-sm font-medium",
-													option.isAvailable
-														? "bg-mint border-transparent"
-														: "border-line text-cocoa-soft",
-												)}>
-												{option.isAvailable ? "On" : "Sold out"}
-											</button>
-
-											<div className="flex">
-												<button
-													type="button"
-													onClick={() =>
-														update(groupIndex, {
-															options: moveItem(group.options, optionIndex, -1),
-														})
-													}
-													disabled={optionIndex === 0}
-													aria-label={`Move ${option.name || noun} up`}
-													className="border-line hover:border-cocoa min-h-11 rounded-l-md border px-2.5 text-sm disabled:opacity-40">
-													↑
-												</button>
-												<button
-													type="button"
-													onClick={() =>
-														update(groupIndex, {
-															options: moveItem(group.options, optionIndex, 1),
-														})
-													}
-													disabled={optionIndex === group.options.length - 1}
-													aria-label={`Move ${option.name || noun} down`}
-													className="border-line hover:border-cocoa -ml-px min-h-11 rounded-r-md border px-2.5 text-sm disabled:opacity-40">
-													↓
-												</button>
-											</div>
-
-											<button
-												type="button"
-												onClick={() =>
-													update(groupIndex, {
-														options: group.options.filter((_, i) => i !== optionIndex),
-													})
-												}
-												className="border-line hover:border-danger hover:text-danger min-h-11 rounded-md border px-3 text-sm">
-												Remove
-											</button>
-										</div>
-									</div>
-
-									{/* Folded away by default. Seven checkboxes on every row would
-									    bury the name, and most options add nothing; the summary
-									    says what is ticked without opening it. */}
-									<details className="border-line border-t pt-3">
-										<summary className="text-cocoa-soft cursor-pointer text-xs">
-											Extra allergens ·{" "}
-											{option.allergens.length > 0
-												? `also contains ${allergenSentence(option.allergens)}`
-												: "nothing beyond the product's"}
-										</summary>
-										<div className="mt-3 grid gap-3 sm:grid-cols-3">
-											{ALLERGENS.map((allergen) => (
-												<Checkbox
-													key={allergen}
-													label={ALLERGEN_LABELS[allergen]}
-													checked={option.allergens.includes(allergen)}
-													onChange={(event) =>
-														toggleAllergen(groupIndex, optionIndex, allergen, event.target.checked)
-													}
-												/>
-											))}
-										</div>
-									</details>
-								</div>
+									slug={slug}
+									option={option}
+									noun={noun}
+									placeholder={optionIndex === 0 && groupIndex === 0 ? "e.g. Chocolate" : ""}
+									isFirst={optionIndex === 0}
+									isLast={optionIndex === group.options.length - 1}
+									onChange={(patch) => updateOption(groupIndex, optionIndex, patch)}
+									onMove={(direction) =>
+										update(groupIndex, {
+											options: moveItem(group.options, optionIndex, direction),
+										})
+									}
+									onRemove={() =>
+										update(groupIndex, {
+											options: group.options.filter((_, i) => i !== optionIndex),
+										})
+									}
+								/>
 							))}
 
 							{group.options.length < MAX_OPTIONS && roomFor(groupIndex) <= MAX_COMBINATIONS ? (
@@ -1608,17 +1506,7 @@ function GroupFieldset({
 									type="button"
 									onClick={() =>
 										update(groupIndex, {
-											options: [
-												...group.options,
-												{
-													key: `option-new-${Date.now()}`,
-													id: "",
-													name: "",
-													imagePath: "",
-													allergens: [],
-													isAvailable: true,
-												},
-											],
+											options: [...group.options, newOption()],
 										})
 									}
 									className="border-line hover:border-cocoa rounded-pill w-fit border px-4 py-2 text-sm font-medium">
@@ -1646,16 +1534,7 @@ function GroupFieldset({
 								key: `group-new-${Date.now()}`,
 								id: "",
 								name: "",
-								options: [
-									{
-										key: `option-new-${Date.now()}`,
-										id: "",
-										name: "",
-										imagePath: "",
-										allergens: [],
-										isAvailable: true,
-									},
-								],
+								options: [newOption()],
 							},
 						])
 					}
@@ -1665,6 +1544,146 @@ function GroupFieldset({
 			) : null}
 		</div>
 	);
+}
+
+/**
+ * One option in a group: its photo, its name, whether it is on, its place in
+ * the list and what it adds to the allergens. Edits go up through `onChange`;
+ * the group owns the list, so moving and removing are its to do.
+ */
+function OptionRow({
+	slug,
+	option,
+	noun,
+	placeholder,
+	isFirst,
+	isLast,
+	onChange,
+	onMove,
+	onRemove,
+}: {
+	/** Where the option's photo is filed in storage: the product's own folder. */
+	slug: string;
+	option: OptionDraft;
+	/** What one of these is called, lower case, for labels: "flavour", "layers". */
+	noun: string;
+	placeholder: string;
+	isFirst: boolean;
+	isLast: boolean;
+	onChange: (patch: Partial<OptionDraft>) => void;
+	onMove: (direction: -1 | 1) => void;
+	onRemove: () => void;
+}) {
+	// Rebuilt from ALLERGENS rather than pushed onto, so an option's list is
+	// always in the same order as the product's and the chips below it.
+	const toggleAllergen = (allergen: Allergen, on: boolean) => {
+		const current = option.allergens;
+		onChange({
+			allergens: on
+				? ALLERGENS.filter((one) => one === allergen || current.includes(one))
+				: current.filter((one) => one !== allergen),
+		});
+	};
+
+	return (
+		<div className="border-line flex flex-col gap-3 rounded-md border p-3">
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+				<ImageUploader
+					size="sm"
+					slug={slug}
+					label={option.name || `this ${noun}`}
+					value={option.imagePath}
+					onChange={(path) => onChange({ imagePath: path })}
+				/>
+
+				<label className="flex flex-[2] flex-col gap-1">
+					<span className="text-cocoa-soft text-xs">Name</span>
+					<input
+						className="border-line bg-paper focus-visible:border-cocoa w-full rounded-md border px-3 py-2 text-base"
+						value={option.name}
+						placeholder={placeholder}
+						onChange={(event) => onChange({ name: event.target.value })}
+					/>
+				</label>
+
+				<div className="flex items-center gap-2">
+					{/* One option can sell out without the rest of the product
+					    going with it, and takes every combination it is part of
+					    with it, so availability lives on the row. */}
+					<button
+						type="button"
+						aria-pressed={option.isAvailable}
+						onClick={() => onChange({ isAvailable: !option.isAvailable })}
+						className={cn(
+							"rounded-pill min-h-11 border px-3 text-sm font-medium",
+							option.isAvailable ? "bg-mint border-transparent" : "border-line text-cocoa-soft",
+						)}>
+						{option.isAvailable ? "On" : "Sold out"}
+					</button>
+
+					<div className="flex">
+						<button
+							type="button"
+							onClick={() => onMove(-1)}
+							disabled={isFirst}
+							aria-label={`Move ${option.name || noun} up`}
+							className="border-line hover:border-cocoa min-h-11 rounded-l-md border px-2.5 text-sm disabled:opacity-40">
+							↑
+						</button>
+						<button
+							type="button"
+							onClick={() => onMove(1)}
+							disabled={isLast}
+							aria-label={`Move ${option.name || noun} down`}
+							className="border-line hover:border-cocoa -ml-px min-h-11 rounded-r-md border px-2.5 text-sm disabled:opacity-40">
+							↓
+						</button>
+					</div>
+
+					<button
+						type="button"
+						onClick={onRemove}
+						className="border-line hover:border-danger hover:text-danger min-h-11 rounded-md border px-3 text-sm">
+						Remove
+					</button>
+				</div>
+			</div>
+
+			{/* Folded away by default. Seven checkboxes on every row would
+			    bury the name, and most options add nothing; the summary
+			    says what is ticked without opening it. */}
+			<details className="border-line border-t pt-3">
+				<summary className="text-cocoa-soft cursor-pointer text-xs">
+					Extra allergens ·{" "}
+					{option.allergens.length > 0
+						? `also contains ${allergenSentence(option.allergens)}`
+						: "nothing beyond the product's"}
+				</summary>
+				<div className="mt-3 grid gap-3 sm:grid-cols-3">
+					{ALLERGENS.map((allergen) => (
+						<Checkbox
+							key={allergen}
+							label={ALLERGEN_LABELS[allergen]}
+							checked={option.allergens.includes(allergen)}
+							onChange={(event) => toggleAllergen(allergen, event.target.checked)}
+						/>
+					))}
+				</div>
+			</details>
+		</div>
+	);
+}
+
+/** A blank option, switched on: what both "Add" buttons start a row with. */
+function newOption(): OptionDraft {
+	return {
+		key: `option-new-${Date.now()}`,
+		id: "",
+		name: "",
+		imagePath: "",
+		allergens: [],
+		isAvailable: true,
+	};
 }
 
 /**
