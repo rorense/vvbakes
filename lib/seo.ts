@@ -29,11 +29,11 @@ import type {
 export const SITE_CITY = "Auckland";
 
 /** Region and country in the form schema.org's PostalAddress wants. */
-export const SITE_REGION = "Auckland";
-export const SITE_COUNTRY = "NZ";
+const SITE_REGION = "Auckland";
+const SITE_COUNTRY = "NZ";
 
 /** Every price on this site is in New Zealand dollars. */
-export const CURRENCY = "NZD";
+const CURRENCY = "NZD";
 
 /**
  * The parts of Auckland an order can realistically reach, named for
@@ -45,7 +45,7 @@ export const CURRENCY = "NZD";
  * the local-SEO equivalent of keyword stuffing. A handful of honest areas plus
  * the city itself says the same thing without the claim.
  */
-export const AREAS_SERVED = [
+const AREAS_SERVED = [
 	"Auckland",
 	"Central Auckland",
 	"East Auckland",
@@ -191,16 +191,21 @@ function priceValue(cents: number): string {
  * custom cake with a price guide. Google reads all three; the distinction
  * matters because an `Offer` carrying a range is not a thing, and a product
  * whose eight flavours are all $6 does not need an aggregate to say so.
+ *
+ * `ordersOpen` is the shop-wide pause. While it is off nothing can be ordered,
+ * whatever each product says, so every offer reads out of stock rather than
+ * telling search results a cake is there to buy during a months-long break.
  */
-export function productOffers(product: Product) {
+export function productOffers(product: Product, ordersOpen: boolean) {
 	const prices = offerPrices(product);
 	if (!prices) return null;
 
 	// `isOrderable`, not the product switch: a cake with every flavour switched
 	// off still says available on its own row, and its card says sold out.
-	const availability = isOrderable(product)
-		? "https://schema.org/InStock"
-		: "https://schema.org/OutOfStock";
+	const availability =
+		ordersOpen && isOrderable(product)
+			? "https://schema.org/InStock"
+			: "https://schema.org/OutOfStock";
 
 	const common = {
 		priceCurrency: CURRENCY,
@@ -246,12 +251,15 @@ export function productJsonLd({
 	category,
 	images,
 	description,
+	ordersOpen,
 	rating = null,
 }: {
 	product: Product;
 	category: Pick<Category, "name"> | null;
 	images: readonly string[];
 	description: string;
+	/** The shop-wide switch. Paused, every offer reads out of stock. */
+	ordersOpen: boolean;
 	/**
 	 * This product's score, when anybody has given it one. Null is the ordinary
 	 * state and publishes no `aggregateRating` at all, which is the only honest
@@ -267,7 +275,7 @@ export function productJsonLd({
 	 */
 	rating?: ProductRating | null;
 }) {
-	const offers = productOffers(product);
+	const offers = productOffers(product, ordersOpen);
 
 	return {
 		"@context": "https://schema.org",

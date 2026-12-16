@@ -65,7 +65,7 @@ interface Toast {
 const ToastContext = createContext<((message: string, tone?: ToastTone) => void) | null>(null);
 
 /** Says one line. Must be called under a `ToastProvider`. */
-export function useToast(): (message: string, tone?: ToastTone) => void {
+function useToast(): (message: string, tone?: ToastTone) => void {
 	const toast = useContext(ToastContext);
 	if (!toast) throw new Error("useToast needs a ToastProvider above it.");
 	return toast;

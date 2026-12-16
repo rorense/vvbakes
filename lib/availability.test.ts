@@ -33,7 +33,6 @@ function input(overrides: Partial<AvailabilityInput> = {}): AvailabilityInput {
 	return {
 		settings: {
 			ordersOpen: true,
-			ordersClosedMessage: null,
 			leadTimeDays: 2,
 			cutoffTime: "20:00:00",
 			bookingWindowDays: 28,
@@ -110,12 +109,11 @@ describe("computeAvailability", () => {
 		expect(result.dates.at(-1)!.date).toBe("2026-10-12");
 	});
 
-	it("returns nothing but a message when orders are paused", () => {
+	it("returns no dates when orders are paused", () => {
 		const result = computeAvailability(
 			input({
 				settings: {
 					ordersOpen: false,
-					ordersClosedMessage: "Back after the school holidays",
 					leadTimeDays: 2,
 					cutoffTime: "20:00:00",
 					bookingWindowDays: 28,
@@ -124,7 +122,6 @@ describe("computeAvailability", () => {
 			}),
 		);
 		expect(result.ordersOpen).toBe(false);
-		expect(result.closedMessage).toBe("Back after the school holidays");
 		expect(result.dates).toEqual([]);
 	});
 
@@ -208,7 +205,6 @@ describe("computeAvailability", () => {
 			input({
 				settings: {
 					ordersOpen: true,
-					ordersClosedMessage: null,
 					leadTimeDays: 30,
 					cutoffTime: "20:00:00",
 					bookingWindowDays: 7,
@@ -324,7 +320,6 @@ describe("buildPublicCalendar", () => {
 	const base = {
 		settings: {
 			ordersOpen: true,
-			ordersClosedMessage: null,
 			leadTimeDays: 2,
 			cutoffTime: "20:00:00",
 			bookingWindowDays: 28,

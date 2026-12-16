@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { setOrdersOpen } from "./actions";
 import { adminDashboard, adminPrivateSettings, adminSettings } from "@/lib/admin-queries";
 import { addDays, formatDateShort, todayIn } from "@/lib/dates";
 import { isEmailConfigured } from "@/lib/email";
@@ -8,7 +7,8 @@ import { STATUS_TONES } from "@/lib/order-status";
 import { ORDER_STATUS_LABELS } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { AdminCard, AdminHeader, EmptyState } from "@/components/admin/AdminShell";
-import { Button } from "@/components/ui/Button";
+import { OrdersToggle } from "@/components/admin/OrdersToggle";
+import { ordersPausedText } from "@/components/site/BreakNotice";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Today" };
@@ -79,29 +79,24 @@ export default async function AdminHomePage() {
 				</div>
 
 				<AdminCard>
-					<form
-						action={async () => {
-							"use server";
-							await setOrdersOpen(!settings.ordersOpen);
-						}}
-						className="flex flex-wrap items-center justify-between gap-4">
+					<div className="flex flex-wrap items-center justify-between gap-4">
 						<div className="flex flex-col gap-1">
 							<p className="text-sm font-medium">
 								{settings.ordersOpen ? "Taking orders" : "Orders are paused"}
 							</p>
 							<p className="text-cocoa-soft text-sm">
-								{settings.ordersOpen
-									? "Customers can place orders for any open date."
-									: settings.ordersClosedMessage ||
-										"The order form shows a message instead of the form."}
+								{settings.ordersOpen ? (
+									"Customers can place orders for any open date."
+								) : (
+									<>
+										Ordering is hidden across the site. Visitors see: &ldquo;
+										{ordersPausedText(settings)}&rdquo;
+									</>
+								)}
 							</p>
 						</div>
-						<Button
-							type="submit"
-							variant={settings.ordersOpen ? "secondary" : "primary"}>
-							{settings.ordersOpen ? "Pause orders" : "Start taking orders"}
-						</Button>
-					</form>
+						<OrdersToggle open={settings.ordersOpen} />
+					</div>
 				</AdminCard>
 
 				<AdminCard title="Coming up">

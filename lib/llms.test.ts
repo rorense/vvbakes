@@ -523,6 +523,11 @@ describe("how an order works", () => {
 		);
 	});
 
+	it("lists the order form only while orders are open", () => {
+		expect(build()).toContain("Order form");
+		expect(build({ settings: settings({ ordersOpen: false }) })).not.toContain("Order form");
+	});
+
 	it("falls back to Instagram when she wrote no closed message", () => {
 		expect(build({ settings: settings({ ordersOpen: false }) })).toContain(
 			"Orders are paused at the moment. New dates go up on Instagram first.",

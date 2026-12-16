@@ -575,7 +575,6 @@ export interface PickableDate {
 
 export interface AvailabilityWindow {
 	ordersOpen: boolean;
-	closedMessage: string | null;
 	/** YYYY-MM-DD, or null when orders are closed. */
 	earliest: string | null;
 	latest: string | null;

@@ -226,7 +226,7 @@ describe("offerPrices", () => {
 
 describe("productOffers", () => {
 	it("emits a plain Offer when there is one price", () => {
-		expect(productOffers(product())).toEqual({
+		expect(productOffers(product(), true)).toEqual({
 			"@type": "Offer",
 			priceCurrency: "NZD",
 			availability: "https://schema.org/InStock",
@@ -244,7 +244,7 @@ describe("productOffers", () => {
 				variant({ id: "b", unitPriceCents: 5500 }),
 			],
 		});
-		expect(productOffers(cake)).toMatchObject({
+		expect(productOffers(cake, true)).toMatchObject({
 			"@type": "AggregateOffer",
 			lowPrice: "45.00",
 			highPrice: "55.00",
@@ -256,17 +256,25 @@ describe("productOffers", () => {
 		const cupcakes = product({
 			variants: [variant({ id: "a" }), variant({ id: "b" }), variant({ id: "c" })],
 		});
-		expect(productOffers(cupcakes)).toMatchObject({ "@type": "Offer", price: "3.00" });
+		expect(productOffers(cupcakes, true)).toMatchObject({ "@type": "Offer", price: "3.00" });
 	});
 
 	it("marks a sold-out product out of stock rather than dropping it", () => {
-		expect(productOffers(product({ isAvailable: false }))).toMatchObject({
+		expect(productOffers(product({ isAvailable: false }), true)).toMatchObject({
 			availability: "https://schema.org/OutOfStock",
 		});
 	});
 
+	// Orders paused shop-wide: nothing can be bought, whatever the product says.
+	it("marks everything out of stock while orders are paused", () => {
+		expect(productOffers(product(), false)).toMatchObject({
+			availability: "https://schema.org/OutOfStock",
+			price: "3.00",
+		});
+	});
+
 	it("gives no offers at all where there is no honest price", () => {
-		expect(productOffers(product({ priceOnRequest: true }))).toBeNull();
+		expect(productOffers(product({ priceOnRequest: true }), true)).toBeNull();
 	});
 
 	// The product switch and the flavour switches can both say yes while an
@@ -305,12 +313,12 @@ describe("productOffers", () => {
 				],
 			});
 
-		expect(productOffers(cake(false, true))).toMatchObject({
+		expect(productOffers(cake(false, true), true)).toMatchObject({
 			"@type": "Offer",
 			price: "55.00",
 			availability: "https://schema.org/InStock",
 		});
-		expect(productOffers(cake(false, false))).toMatchObject({
+		expect(productOffers(cake(false, false), true)).toMatchObject({
 			availability: "https://schema.org/OutOfStock",
 		});
 		expect(cataloguePriceRange([cake(false, true)])).toBe("$55");
@@ -325,6 +333,7 @@ describe("productJsonLd", () => {
 			category: { name: "Cupcakes" },
 			images: ["https://cdn.test/a.webp", "https://cdn.test/b.webp"],
 			description: "Small ones.",
+			ordersOpen: true,
 		});
 
 		expect(data).toMatchObject({
@@ -346,6 +355,7 @@ describe("productJsonLd", () => {
 			category: null,
 			images: [],
 			description: "Small ones.",
+			ordersOpen: true,
 			rating: { productId: product().id, count: 4, average: 4.75 },
 		});
 
@@ -366,6 +376,7 @@ describe("productJsonLd", () => {
 			category: null,
 			images: [],
 			description: "Small ones.",
+			ordersOpen: true,
 			rating: { productId: product().id, count: 2, average: 5 },
 		});
 		expect(data.aggregateRating).toMatchObject({ ratingValue: 5, reviewCount: 2 });
@@ -378,10 +389,22 @@ describe("productJsonLd", () => {
 				category: null,
 				images: [],
 				description: "Small ones.",
+				ordersOpen: true,
 				rating,
 			});
 			expect(data).not.toHaveProperty("aggregateRating");
 		}
+	});
+
+	it("passes the shop-wide pause through to the offer", () => {
+		const data = productJsonLd({
+			product: product(),
+			category: null,
+			images: [],
+			description: "Small ones.",
+			ordersOpen: false,
+		});
+		expect(data.offers).toMatchObject({ availability: "https://schema.org/OutOfStock" });
 	});
 
 	it("omits image and offers rather than emitting empty ones", () => {
@@ -390,6 +413,7 @@ describe("productJsonLd", () => {
 			category: null,
 			images: [],
 			description: "Yours to describe.",
+			ordersOpen: true,
 		});
 
 		expect(data).not.toHaveProperty("image");

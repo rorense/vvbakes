@@ -191,6 +191,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 						category,
 						images,
 						description: productDescription(product),
+						ordersOpen: settings.ordersOpen,
 						rating: ratings.get(product.id) ?? null,
 					})}
 				/>

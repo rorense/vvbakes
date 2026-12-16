@@ -38,12 +38,7 @@ import type {
 export interface AvailabilityInput {
 	settings: Pick<
 		SiteSettings,
-		| "ordersOpen"
-		| "ordersClosedMessage"
-		| "leadTimeDays"
-		| "cutoffTime"
-		| "bookingWindowDays"
-		| "timezone"
+		"ordersOpen" | "leadTimeDays" | "cutoffTime" | "bookingWindowDays" | "timezone"
 	>;
 	rules: AvailabilityRule[];
 	overrides: AvailabilityOverride[];
@@ -169,7 +164,6 @@ export function computeAvailability(input: AvailabilityInput): AvailabilityWindo
 	if (!settings.ordersOpen) {
 		return {
 			ordersOpen: false,
-			closedMessage: settings.ordersClosedMessage,
 			earliest: null,
 			latest: null,
 			dates: [],
@@ -184,7 +178,6 @@ export function computeAvailability(input: AvailabilityInput): AvailabilityWindo
 	if (compareDates(earliest, latest) > 0) {
 		return {
 			ordersOpen: true,
-			closedMessage: null,
 			earliest,
 			latest,
 			dates: [],
@@ -202,7 +195,7 @@ export function computeAvailability(input: AvailabilityInput): AvailabilityWindo
 		dates.push({ date, remaining: day.remaining, note: day.note });
 	}
 
-	return { ordersOpen: true, closedMessage: null, earliest, latest, dates };
+	return { ordersOpen: true, earliest, latest, dates };
 }
 
 /**
@@ -332,15 +325,7 @@ export function orderErrorMessage(raw: string): string {
  * thing a customer can do with it is pick another date.
  */
 export function buildPublicCalendar(options: {
-	settings: Pick<
-		SiteSettings,
-		| "ordersOpen"
-		| "ordersClosedMessage"
-		| "leadTimeDays"
-		| "cutoffTime"
-		| "bookingWindowDays"
-		| "timezone"
-	>;
+	settings: Pick<SiteSettings, "leadTimeDays" | "cutoffTime" | "bookingWindowDays" | "timezone">;
 	rules: AvailabilityRule[];
 	overrides: AvailabilityOverride[];
 	counts: Record<IsoDate, number>;

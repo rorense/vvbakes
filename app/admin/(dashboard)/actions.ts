@@ -598,7 +598,8 @@ export async function toggleProductFlag(
 
 	// Written out rather than computed so the column names stay type-checked.
 	const patch = field === "is_available" ? { is_available: value } : { is_featured: value };
-	await supabase.from("products").update(patch).eq("id", id);
+	const { error } = await supabase.from("products").update(patch).eq("id", id);
+	if (error) throw new Error("That product couldn't be updated.");
 
 	await revalidateCatalogue();
 	revalidatePath("/admin/products");
@@ -620,7 +621,8 @@ export async function deleteProduct(id: string): Promise<void> {
 	const supabase = await createClient();
 	// Order lines snapshot the product name and price, so past orders survive
 	// this: the foreign key is `on delete set null`.
-	await supabase.from("products").delete().eq("id", id);
+	const { error } = await supabase.from("products").delete().eq("id", id);
+	if (error) throw new Error("That product couldn't be deleted.");
 	await revalidateCatalogue();
 	revalidatePath("/admin/products");
 }
@@ -671,14 +673,16 @@ export async function deleteCategory(id: string): Promise<void> {
 	// Deleting a category would silently orphan its products (the foreign key is
 	// `on delete set null`), and orphaned products drop out of the shop's
 	// category bands. Refuse instead and make the owner move them first.
-	const { count } = await supabase
+	const { count, error: countError } = await supabase
 		.from("products")
 		.select("id", { count: "exact", head: true })
 		.eq("category_id", id);
 
-	if ((count ?? 0) > 0) return;
+	if (countError) throw new Error("That category couldn't be deleted.");
+	if ((count ?? 0) > 0) throw new Error("That category still has products in it.");
 
-	await supabase.from("categories").delete().eq("id", id);
+	const { error } = await supabase.from("categories").delete().eq("id", id);
+	if (error) throw new Error("That category couldn't be deleted.");
 	await revalidateCatalogue();
 	revalidatePath("/admin/categories");
 }
@@ -755,7 +759,8 @@ export async function saveOverride(_previous: State, formData: FormData): Promis
 export async function clearOverride(date: string): Promise<void> {
 	await requireAdmin();
 	const supabase = await createClient();
-	await supabase.from("availability_overrides").delete().eq("date", date);
+	const { error } = await supabase.from("availability_overrides").delete().eq("date", date);
+	if (error) throw new Error("That day couldn't be reset.");
 	await revalidateCatalogue();
 	revalidatePath("/admin/availability");
 }
@@ -965,11 +970,15 @@ async function saveReviews(
 	return null;
 }
 
-/** The one-tap switch on the dashboard. */
+/**
+ * The one-tap switch on the dashboard. Throws on failure, like the row actions,
+ * so the toast around it can say so.
+ */
 export async function setOrdersOpen(open: boolean): Promise<void> {
 	await requireAdmin();
 	const supabase = await createClient();
-	await supabase.from("site_settings").update({ orders_open: open }).eq("id", 1);
+	const { error } = await supabase.from("site_settings").update({ orders_open: open }).eq("id", 1);
+	if (error) throw new Error("That couldn't be saved.");
 	await revalidateCatalogue();
 	revalidatePath("/admin");
 }
@@ -994,12 +1003,12 @@ async function move(
 ): Promise<void> {
 	const supabase = await createClient();
 
-	const { data: all } = await supabase
+	const { data: all, error: readError } = await supabase
 		.from(table)
 		.select("id")
 		.order("sort_order", { ascending: true });
 
-	if (!all) return;
+	if (readError || !all) throw new Error(`Could not read ${table} to reorder.`);
 
 	const index = all.findIndex((row) => row.id === id);
 	const targetIndex = direction === "up" ? index - 1 : index + 1;
@@ -1010,7 +1019,7 @@ async function move(
 	reordered[targetIndex] = all[index]!;
 
 	const { error } = await supabase.rpc(rpc, { p_ids: reordered.map((row) => row.id) });
-	if (error) console.error(`[vvbakes] could not reorder ${table}`, error);
+	if (error) throw new Error(`Could not reorder ${table}.`);
 }
 
 /** Turns a Postgres error into something the owner can act on. */

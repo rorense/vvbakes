@@ -41,10 +41,10 @@ export interface PricedQuantity {
  * The same string `place_order` writes into `pricing_note` for one of these
  * lines, so the basket and the order it becomes read identically.
  */
-export const PRICE_ON_REQUEST_NOTE = "Price to follow";
+const PRICE_ON_REQUEST_NOTE = "Price to follow";
 
 /** How a product with no price yet is advertised on a card or a menu line. */
-export const PRICE_ON_REQUEST_LABEL = "Price on request";
+const PRICE_ON_REQUEST_LABEL = "Price on request";
 
 export function formatMoney(cents: number): string {
 	return `$${(cents / 100).toFixed(2)}`;
@@ -494,7 +494,7 @@ export function findVariant(product: Product, variantId: string | null | undefin
  * What one unit of this line costs: the variant's price when there is one, the
  * product's own otherwise.
  */
-export function unitPriceOf(product: Product, variant: ProductVariant | null): number {
+function unitPriceOf(product: Product, variant: ProductVariant | null): number {
 	return variant ? variant.unitPriceCents : product.unitPriceCents;
 }
 
@@ -536,7 +536,7 @@ export function priceProduct(
  * way a bundle tier is. The admin's price preview shows her what each flavour
  * comes to before she saves.
  */
-export function afterMinimumOf(product: Product): AfterMinimum | null {
+function afterMinimumOf(product: Product): AfterMinimum | null {
 	if (product.extraUnitPriceCents === null) return null;
 	return { minimum: minOrderQty(product), unitPriceCents: product.extraUnitPriceCents };
 }

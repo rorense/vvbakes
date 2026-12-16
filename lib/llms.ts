@@ -375,11 +375,17 @@ export function llmsTxt({ settings, catalogue, faqs }: LlmsTxtInput): string {
 		"## Pages",
 		"",
 		link("Menu", `${base}/shop`, "everything on offer, grouped by category, with prices"),
-		link(
-			"Order form",
-			`${base}/order`,
-			"pick a pickup date and send the order, with a calendar of the days that still have room",
-		),
+		// Left out while orders are paused: the page would only say so, and
+		// "How an order works" already does.
+		...(settings.ordersOpen
+			? [
+					link(
+						"Order form",
+						`${base}/order`,
+						"pick a pickup date and send the order, with a calendar of the days that still have room",
+					),
+				]
+			: []),
 		link(
 			"Terms",
 			`${base}/terms`,

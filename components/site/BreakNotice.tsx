@@ -7,7 +7,7 @@ import { Container } from "@/components/ui/Container";
  * message box empty. One sentence for every page that needs it, so the home
  * page, the order page and the band below cannot drift apart.
  */
-export const ORDERS_PAUSED_FALLBACK = "I'm taking a break from baking for now.";
+const ORDERS_PAUSED_FALLBACK = "I'm taking a break from baking for now.";
 
 export function ordersPausedText(settings: Pick<SiteSettings, "ordersClosedMessage">): string {
 	return settings.ordersClosedMessage?.trim() || ORDERS_PAUSED_FALLBACK;
