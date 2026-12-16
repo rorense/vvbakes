@@ -512,3 +512,26 @@ export function productDescription(product: Product): string {
 	const price = product.priceOnRequest ? "Priced to your brief" : priceRange(product);
 	return `${product.name} from ${SITE_NAME}, baked to order in ${SITE_CITY}. ${price}.`;
 }
+
+/**
+ * A structured-data object as the text of its `<script>` tag, escaped once and
+ * correctly. Rendered by components/site/JsonLd.tsx; here so it can be tested.
+ *
+ * Every JSON-LD script on this site is built from admin-editable text: product
+ * names, a tagline, an FAQ answer. `JSON.stringify` escapes quotes but leaves
+ * "<" alone, so a name holding a closing script tag would end the script early
+ * and put the rest of the JSON into the document as markup. Replacing "<" with
+ * its unicode escape closes that, and JSON parses the escape back to the same
+ * character, so nothing downstream sees a difference.
+ *
+ * The replacement needs both backslashes. With one, TypeScript reads the escape
+ * itself and the string is already the single character "<", so the call
+ * replaces "<" with "<" and does nothing at all. With two, the string is the six
+ * characters backslash, u, 0, 0, 3, c, which is what a JSON string wants.
+ * (Spelled out rather than written as the escape, because editors and tools
+ * have resolved the escape in this comment into a literal "<" before.) That
+ * single-backslash version shipped once, which is what lib/seo.test.ts guards.
+ */
+export function jsonLdHtml(data: unknown): string {
+	return JSON.stringify(data).replace(/</g, "\\u003c");
+}

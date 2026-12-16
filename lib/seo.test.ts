@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { CategoryWithProducts, Faq, Product, ProductVariant, SiteSettings } from "./types";
 
@@ -16,6 +18,7 @@ const {
 	categoryDescription,
 	categoryJsonLd,
 	faqJsonLd,
+	jsonLdHtml,
 	localityLine,
 	offerPrices,
 	postalAddress,
@@ -667,5 +670,36 @@ describe("catalogueItemListJsonLd", () => {
 
 	it("emits nothing for an empty shop", () => {
 		expect(catalogueItemListJsonLd([])).toBeNull();
+	});
+});
+
+// Every JSON-LD block carries text the owner typed into the admin. A product
+// named with a closing script tag must not end the script early and turn the
+// rest of the JSON into markup on every page that lists it. The escape that
+// prevents it shipped once as a no-op, with one backslash where it needs two.
+describe("jsonLdHtml", () => {
+	const HOSTILE = "Lapis</script><script>alert(1)</script><!-- legit";
+	const data = { "@type": "Product", name: HOSTILE, nested: [{ note: "<b>" }] };
+
+	it("leaves no raw < anywhere in the script text", () => {
+		expect(jsonLdHtml(data)).not.toContain("<");
+	});
+
+	it("writes each < as the six-character JSON escape", () => {
+		expect(jsonLdHtml({ name: "a<b" })).toBe(String.raw`{"name":"a\u003cb"}`);
+	});
+
+	it("parses back to exactly what went in", () => {
+		expect(JSON.parse(jsonLdHtml(data))).toEqual(data);
+	});
+
+	// The component is what pages actually render. This checks it uses the
+	// escape rather than stringifying on its own.
+	it("is what the JsonLd component puts in the page", async () => {
+		const { JsonLd } = await import("@/components/site/JsonLd");
+		const html = renderToStaticMarkup(createElement(JsonLd, { data }));
+
+		expect(html).toBe(`<script type="application/ld+json">${jsonLdHtml(data)}</script>`);
+		expect(html.match(/<\/script>/g)).toHaveLength(1);
 	});
 });
