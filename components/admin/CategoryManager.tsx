@@ -2,7 +2,7 @@
 
 import { useActionState, useCallback, useEffect, useState } from "react";
 import { saveCategory } from "@/app/admin/(dashboard)/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom } from "@/lib/action-state";
+import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, keepWhenRefused } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
 import { useSlugField } from "@/lib/use-slug-field";
 import { ACCENT_BG, ACCENTS, type Category } from "@/lib/types";
@@ -205,6 +205,7 @@ function CategoryForm({ category, onDone }: { category: Category | null; onDone:
 	return (
 		<form
 			action={action}
+			onReset={keepWhenRefused(state)}
 			className="flex flex-col gap-5">
 			{category ? (
 				<input

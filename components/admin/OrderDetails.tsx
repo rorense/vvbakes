@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveOrderDetails } from "@/app/admin/(dashboard)/orders/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom } from "@/lib/action-state";
+import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, keepWhenRefused } from "@/lib/action-state";
 import { formatDateLongWithTime } from "@/lib/dates";
 import type { Fulfilment } from "@/lib/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -184,6 +184,7 @@ function DetailsForm({
 	return (
 		<form
 			action={action}
+			onReset={keepWhenRefused(state)}
 			className="flex flex-col gap-5">
 			<input
 				type="hidden"

@@ -10,7 +10,7 @@ import {
 	MIN_FORM_FILL_MS,
 } from "@/lib/constants";
 import { todayIn } from "@/lib/dates";
-import { sendOrderEmail } from "@/lib/email";
+import { logEmail, sendOrderEmail } from "@/lib/email";
 import { inspirationImagePath } from "@/lib/images";
 import { ORDER_SELECT, toOrder } from "@/lib/mappers";
 import { clientIp, hashIp, privateSettingsOrNone } from "@/lib/orders";
@@ -188,7 +188,7 @@ export async function placeOrder(
 	}
 
 	// --- notify --------------------------------------------------------------
-	await notify(placed.id);
+	await notify(placed.id, input.customerEmail);
 
 	return { result: actionOk({ token: placed.token, reference: placed.reference }) };
 }
@@ -318,17 +318,20 @@ async function discardPhotos(paths: string[]): Promise<void> {
 	}
 }
 
-/** Sends the two "we've got it" emails. Failures are logged, never surfaced. */
-async function notify(orderId: string): Promise<void> {
+/**
+ * Sends the two "we've got it" emails. A failure never reaches the customer,
+ * whose order is already in: it is logged, and put on the order for the owner.
+ */
+async function notify(orderId: string, customerEmail: string): Promise<void> {
 	try {
 		const supabase = createAdminClient();
-		const { data } = await supabase
+		const { data, error } = await supabase
 			.from("orders")
 			.select(ORDER_SELECT)
 			.eq("id", orderId)
-			.maybeSingle();
+			.single();
 
-		if (!data) return;
+		if (error) throw new Error("could not read the new order back", { cause: error });
 
 		const order = toOrder(data);
 		const [settings, privateSettings] = await Promise.all([getSettings(), privateSettingsOrNone()]);
@@ -339,5 +342,9 @@ async function notify(orderId: string): Promise<void> {
 		]);
 	} catch (error) {
 		console.error("[vvbakes] could not send order emails", error);
+		await logEmail(orderId, "order-received", customerEmail, {
+			sent: false,
+			error: error instanceof Error ? error.message : String(error),
+		});
 	}
 }

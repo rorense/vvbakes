@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { placeOrder } from "@/app/(site)/order/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom } from "@/lib/action-state";
+import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, keepWhenRefused } from "@/lib/action-state";
 import { basketShortfalls, priceBasket, type BasketLine } from "@/lib/basket";
 import { briefPhotoIds, frostingLabel } from "@/lib/brief";
 import { clearCart, useCart } from "@/lib/cart";
@@ -237,6 +237,7 @@ export function OrderForm({
 	return (
 		<form
 			action={action}
+			onReset={keepWhenRefused(state)}
 			className="flex flex-col gap-12 pb-28 sm:pb-0">
 			{/* Hidden state. The cart is a client-side thing; this is how it reaches
 			    the server without a round trip per change.

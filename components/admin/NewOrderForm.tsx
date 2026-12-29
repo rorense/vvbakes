@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { createOrder } from "@/app/admin/(dashboard)/orders/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom } from "@/lib/action-state";
+import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, keepWhenRefused } from "@/lib/action-state";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/Form";
 import { HairlineList } from "@/components/ui/HairlineList";
@@ -32,6 +32,7 @@ export function NewOrderForm({
 	return (
 		<form
 			action={action}
+			onReset={keepWhenRefused(state)}
 			className="flex flex-col gap-6">
 			<input
 				type="hidden"

@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { submitFeedback } from "@/app/(site)/order/[token]/feedback/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, succeeded } from "@/lib/action-state";
+import {
+	EMPTY_FORM_STATE,
+	errorFrom,
+	fieldErrorsFrom,
+	keepWhenRefused,
+	succeeded,
+} from "@/lib/action-state";
 import type { FormState } from "@/lib/action-state";
 import type { Feedback } from "@/lib/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -97,6 +103,7 @@ export function FeedbackForm({
 	return (
 		<form
 			action={formAction}
+			onReset={keepWhenRefused(state)}
 			className="relative flex flex-col gap-6">
 			<input
 				type="hidden"

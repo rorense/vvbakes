@@ -108,14 +108,18 @@ const optionalEmail = z
 		"That email address doesn't look right",
 	);
 
+/**
+ * Text the owner may leave blank, stored as null when she does. Too long is
+ * refused, never turned into null: that erases what she wrote and reports a save.
+ */
 const optionalText = (max: number) =>
 	z
 		.string()
 		.trim()
-		.max(max)
+		.max(max, `That is too long. Keep it to ${max} characters.`)
 		.transform((value) => (value === "" ? null : value))
 		.nullable()
-		.catch(null);
+		.default(null);
 
 /**
  * A link a customer typed, or null.
@@ -248,9 +252,7 @@ const orderDetailsFields = z.object({
 		.min(6, "An order needs a phone number on it")
 		.max(ORDER_MAX.phone),
 	// Blank clears the field rather than storing an empty string, so an order
-	// moved back to pickup leaves no address trailing behind it. Written out
-	// rather than taken from `optionalText`, whose `catch` would turn an
-	// address one character too long into no address at all.
+	// moved back to pickup leaves no address trailing behind it.
 	deliveryAddress: z
 		.string()
 		.trim()

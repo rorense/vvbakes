@@ -85,7 +85,7 @@ async function deliver(options: {
 }
 
 /** Records what happened against the order, so failures are visible in the admin. */
-async function logEmail(
+export async function logEmail(
 	orderId: string,
 	template: TemplateName,
 	to: string,

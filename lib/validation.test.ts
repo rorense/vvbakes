@@ -137,6 +137,20 @@ function parseProduct(overrides: Record<string, unknown>) {
 	});
 }
 
+describe("text she may leave blank", () => {
+	it("refuses text over the limit rather than erasing it", () => {
+		const parsed = parseProduct({ description: "x".repeat(1001) });
+		expect(parsed.success || fieldErrorsOf(parsed.error)).toEqual({
+			description: "That is too long. Keep it to 1000 characters.",
+		});
+	});
+
+	it.each([[""], ["   "], [null], [undefined]])("reads %j as null", (description) => {
+		const parsed = parseProduct({ description });
+		expect(parsed.success && parsed.data.description).toBeNull();
+	});
+});
+
 describe("how many of an extra one item may carry", () => {
 	it("takes the number as the string the box holds", () => {
 		const parsed = parseMaxQty("24");
@@ -277,8 +291,7 @@ describe("correcting an order's details", () => {
 	});
 
 	it("refuses an address one character too long rather than quietly dropping it", () => {
-		// `optionalText` would have caught this into null, which on this form
-		// means "she cleared the address" — the opposite of what she did.
+		// Null on this form means "she cleared the address".
 		const parsed = parseDetails({ fulfilment: "delivery", deliveryAddress: "x".repeat(301) });
 		expect(parsed.success).toBe(false);
 	});

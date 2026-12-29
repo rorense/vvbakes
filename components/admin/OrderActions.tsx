@@ -7,7 +7,7 @@ import {
 	saveQuote,
 	setOrderStatus,
 } from "@/app/admin/(dashboard)/orders/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom } from "@/lib/action-state";
+import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, keepWhenRefused } from "@/lib/action-state";
 import { TRANSITION_EFFECTS, TRANSITION_LABELS } from "@/lib/order-status";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
@@ -130,6 +130,7 @@ export function OrderActions({
 				) : confirming ? (
 					<form
 						action={action}
+						onReset={keepWhenRefused(state)}
 						className="flex flex-col gap-4">
 						<input
 							type="hidden"
@@ -255,6 +256,7 @@ function InternalNotes({ orderId, value }: { orderId: string; value: string | nu
 		<AdminCard title="Your notes">
 			<form
 				action={action}
+				onReset={keepWhenRefused(state)}
 				className="flex flex-col gap-4">
 				<input
 					type="hidden"
@@ -327,6 +329,7 @@ function QuoteCard({
 
 			<form
 				action={action}
+				onReset={keepWhenRefused(state)}
 				className="border-line flex flex-col gap-4 border-t pt-5">
 				<input
 					type="hidden"

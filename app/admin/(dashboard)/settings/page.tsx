@@ -1,6 +1,6 @@
 import { adminPrivateSettings, adminSettings } from "@/lib/admin-queries";
 import { isEmailConfigured } from "@/lib/email";
-import { getFaqs, getReviews } from "@/lib/queries";
+import { readFaqs, readReviews } from "@/lib/queries";
 import { AdminHeader } from "@/components/admin/AdminShell";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 
@@ -13,8 +13,8 @@ export default async function AdminSettingsPage() {
 		adminPrivateSettings(),
 		// Public tables with public read policies, so these are the same queries the
 		// home page runs rather than session-scoped copies of them.
-		getFaqs(),
-		getReviews(),
+		readFaqs(),
+		readReviews(),
 	]);
 
 	return (

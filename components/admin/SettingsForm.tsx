@@ -2,7 +2,13 @@
 
 import { useActionState, useState } from "react";
 import { saveSettings } from "@/app/admin/(dashboard)/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, listErrorFrom } from "@/lib/action-state";
+import {
+	EMPTY_FORM_STATE,
+	errorFrom,
+	fieldErrorsFrom,
+	keepWhenRefused,
+	listErrorFrom,
+} from "@/lib/action-state";
 import type { Faq, PrivateSettings, Review, SiteSettings } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Field, FormError, Input, Switch, Textarea } from "@/components/ui/Form";
@@ -64,6 +70,7 @@ export function SettingsForm({
 	return (
 		<form
 			action={action}
+			onReset={keepWhenRefused(state)}
 			className="flex flex-col gap-6">
 			<AdminCard title="Your shop">
 				<div className="grid gap-5 sm:grid-cols-2">

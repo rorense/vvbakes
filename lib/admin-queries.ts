@@ -127,23 +127,31 @@ export const adminPrivateSettings = cache(async (): Promise<PrivateSettings> => 
 	return data ? toPrivateSettings(data) : NO_PRIVATE_SETTINGS;
 });
 
+/**
+ * Throws on a failed read, as `adminOverrides` does. The calendar's forms are
+ * filled from these, so a blank answer, saved, would close every day.
+ */
 export const adminRules = cache(async (): Promise<AvailabilityRule[]> => {
 	const supabase = await createClient();
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from("availability_rules")
 		.select("*")
 		.order("weekday", { ascending: true });
+
+	if (error) throw new Error("[vvbakes] could not read the usual week", { cause: error });
 	return (data ?? []).map(toRule);
 });
 
 export const adminOverrides = cache(
 	async (from: IsoDate, to: IsoDate): Promise<AvailabilityOverride[]> => {
 		const supabase = await createClient();
-		const { data } = await supabase
+		const { data, error } = await supabase
 			.from("availability_overrides")
 			.select("*")
 			.gte("date", from)
 			.lte("date", to);
+
+		if (error) throw new Error("[vvbakes] could not read the calendar", { cause: error });
 		return (data ?? []).map(toOverride);
 	},
 );

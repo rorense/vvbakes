@@ -27,6 +27,10 @@ describe("order tokens", () => {
 		expect(result).toBe(`${ORIGIN}/order/[token]`);
 	});
 
+	it.each(TOKENS)("never lets %s through on the unsubscribe page", (token) => {
+		expect(redactUrl(`${ORIGIN}/unsubscribe/${token}`)).toBe(`${ORIGIN}/unsubscribe/[token]`);
+	});
+
 	it("keeps the token out even with a query string and a hash", () => {
 		const result = redactUrl(`${ORIGIN}/order/secret123?utm_source=email#total`);
 		expect(result).not.toContain("secret123");

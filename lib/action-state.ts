@@ -37,6 +37,17 @@ export function errorFrom(state: FormState<unknown>): string | null {
 	return state.result && !state.result.ok ? state.result.error : null;
 }
 
+/**
+ * For a form's `onReset`. React clears a form's uncontrolled fields after every
+ * action, refused or not, so without this a refusal wipes what was typed. The
+ * new state is on the form by the time React resets it.
+ */
+export function keepWhenRefused(state: FormState<unknown>) {
+	return (event: { preventDefault(): void }) => {
+		if (state.result && !state.result.ok) event.preventDefault();
+	};
+}
+
 export function succeeded(state: FormState<unknown>): boolean {
 	return state.result?.ok === true;
 }

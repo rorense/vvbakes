@@ -8,7 +8,7 @@ import {
 	saveOverride,
 	saveWeekdayDefaults,
 } from "@/app/admin/(dashboard)/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom } from "@/lib/action-state";
+import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, keepWhenRefused } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
 import { addMonths, formatDateLong, formatDateShort, formatMonth, MONDAY_FIRST } from "@/lib/dates";
 import type { AvailabilityRule, CalendarDay, DayState, Weekday } from "@/lib/types";
@@ -199,6 +199,7 @@ function DayEditor({ day, onClose }: { day: CalendarDay; onClose: () => void }) 
 			className="bg-paper text-cocoa backdrop:bg-cocoa/40 m-0 mt-auto w-full max-w-lg rounded-t-lg p-0 sm:m-auto sm:rounded-lg">
 			<form
 				action={action}
+				onReset={keepWhenRefused(state)}
 				className="flex flex-col gap-5 p-5 sm:p-6">
 				<input
 					type="hidden"
@@ -327,6 +328,7 @@ function WeekdayDefaults({ rules }: { rules: AvailabilityRule[] }) {
 
 			<form
 				action={action}
+				onReset={keepWhenRefused(state)}
 				className="flex flex-col gap-4">
 				{ordered.map((rule) => (
 					<div
@@ -381,6 +383,7 @@ function BlockRangeForm() {
 		<AdminCard title="Block a stretch of days">
 			<form
 				action={action}
+				onReset={keepWhenRefused(state)}
 				className="flex flex-col gap-5">
 				<div className="grid gap-4 sm:grid-cols-3">
 					<Field

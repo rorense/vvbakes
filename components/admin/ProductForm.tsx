@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { saveProduct } from "@/app/admin/(dashboard)/actions";
-import { EMPTY_FORM_STATE, errorFrom, fieldErrorsFrom, listErrorFrom } from "@/lib/action-state";
+import {
+	EMPTY_FORM_STATE,
+	errorFrom,
+	fieldErrorsFrom,
+	keepWhenRefused,
+	listErrorFrom,
+} from "@/lib/action-state";
 import { cn } from "@/lib/cn";
 import { MAX_GALLERY_PHOTOS } from "@/lib/constants";
 import { moveItem, patchItem } from "@/lib/list-edit";
@@ -310,6 +316,7 @@ export function ProductForm({
 	return (
 		<form
 			action={action}
+			onReset={keepWhenRefused(state)}
 			className="flex flex-col gap-6">
 			{product ? (
 				<input

@@ -132,6 +132,19 @@ export const getCategories = cache(async (): Promise<Category[]> => {
  * public simply deletes them all.
  */
 export const getFaqs = cache(async (): Promise<Faq[]> => {
+	try {
+		return await readFaqs();
+	} catch (error) {
+		console.error(error);
+		return [];
+	}
+});
+
+/**
+ * Throws on a failed read. The settings form saves its whole list back, so an
+ * empty answer to a failure, saved, would delete every question.
+ */
+export const readFaqs = cache(async (): Promise<Faq[]> => {
 	if (isDemoMode()) return DEMO_FAQS;
 
 	const supabase = createPublicClient();
@@ -140,10 +153,7 @@ export const getFaqs = cache(async (): Promise<Faq[]> => {
 		.select("*")
 		.order("sort_order", { ascending: true });
 
-	if (error) {
-		console.error("[vvbakes] could not read the questions", error);
-		return [];
-	}
+	if (error) throw new Error("[vvbakes] could not read the questions", { cause: error });
 	return (data ?? []).map(toFaq);
 });
 
@@ -155,6 +165,16 @@ export const getFaqs = cache(async (): Promise<Faq[]> => {
  * kind words it has not been given.
  */
 export const getReviews = cache(async (): Promise<Review[]> => {
+	try {
+		return await readReviews();
+	} catch (error) {
+		console.error(error);
+		return [];
+	}
+});
+
+/** Throws on a failed read, for the same reason as `readFaqs`. */
+export const readReviews = cache(async (): Promise<Review[]> => {
 	if (isDemoMode()) return DEMO_REVIEWS;
 
 	const supabase = createPublicClient();
@@ -163,10 +183,7 @@ export const getReviews = cache(async (): Promise<Review[]> => {
 		.select("*")
 		.order("sort_order", { ascending: true });
 
-	if (error) {
-		console.error("[vvbakes] could not read the reviews", error);
-		return [];
-	}
+	if (error) throw new Error("[vvbakes] could not read the reviews", { cause: error });
 	return (data ?? []).map(toReview);
 });
 
