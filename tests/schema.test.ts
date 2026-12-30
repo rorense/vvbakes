@@ -3519,6 +3519,51 @@ describe("changing the lines on an order", () => {
 		expect(await totalOf(order.id)).toEqual({ subtotal_cents: 5000, total_cents: 5000 });
 	});
 
+	/** An order with one line of a $9 flavour, whose product is $3, then the flavour deleted. */
+	async function orderWithRemovedFlavour(
+		slug: string,
+		qty: number,
+		others: { product_id: string; qty: number }[] = [],
+	) {
+		const product = await productId(slug);
+		const flavour = await db.query<{ id: string }>(
+			`insert into product_variants (product_id, name, unit_price_cents, sort_order)
+			 values ($1, 'Gone soon', 900, 99) returning id`,
+			[product],
+		);
+		const order = await placeOrder({
+			items: [{ product_id: product, variant_id: flavour.rows[0]!.id, qty }, ...others],
+			pickupDate: await dateIn(14),
+		});
+		await db.query("delete from product_variants where id = $1", [flavour.rows[0]!.id]);
+		return order;
+	}
+
+	it("refuses a new quantity on a flavour since removed, and still takes the line off", async () => {
+		const order = await orderWithRemovedFlavour("cupcakes", 2, [
+			{ product_id: await productId("cookies"), qty: 1 },
+		]);
+		const before = await linesOf(order.id);
+		const line = before.find((one) => one.product_name === "Cupcakes")!;
+		expect(line.line_total_cents).toBe(1800);
+
+		expect(await edit(order.id, [{ id: line.id, qty: 4 }])).toContain("VARIANT_NOT_FOUND");
+		expect(await linesOf(order.id)).toEqual(before);
+
+		expect(await edit(order.id, [{ id: line.id, qty: 0 }])).toBeNull();
+		expect(await totalOf(order.id)).toEqual({ subtotal_cents: 500, total_cents: 500 });
+	});
+
+	it("leaves a removed flavour's price alone when the allowance moves", async () => {
+		const minis = await productId("cupcakes-mini-sized");
+		const order = await orderWithRemovedFlavour("cupcakes-mini-sized", 2);
+		expect((await linesOf(order.id)).map((line) => line.line_total_cents)).toEqual([1800]);
+
+		// The two already there use up the two-box allowance, so a new box is $15.
+		expect(await edit(order.id, [{ product_id: minis, qty: 1 }])).toBeNull();
+		expect((await linesOf(order.id)).map((line) => line.line_total_cents)).toEqual([1800, 1500]);
+	});
+
 	it("writes nothing when nothing changed", async () => {
 		const order = await anOrder();
 		const lines = await linesOf(order.id);

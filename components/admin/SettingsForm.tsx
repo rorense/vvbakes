@@ -41,6 +41,8 @@ export function SettingsForm({
 	const [ordersOpen, setOrdersOpen] = useState(settings.ordersOpen);
 	const [deliveryEnabled, setDeliveryEnabled] = useState(settings.deliveryEnabled);
 	const [deliveryFeeOnRequest, setDeliveryFeeOnRequest] = useState(settings.deliveryFeeOnRequest);
+	const [deliveryFee, setDeliveryFee] = useState((settings.deliveryFeeCents / 100).toString());
+	const [deliveryAreaText, setDeliveryAreaText] = useState(settings.deliveryAreaText ?? "");
 	const [faqRows, setFaqRows] = useState<FaqDraft[]>(() => toFaqDrafts(faqs));
 	const [reviewRows, setReviewRows] = useState<ReviewDraft[]>(() => toReviewDrafts(reviews));
 
@@ -283,6 +285,33 @@ export function SettingsForm({
 						onChange={(event) => setDeliveryEnabled(event.target.checked)}
 					/>
 
+					{/* A disabled control is not submitted, and the save reads a missing
+					    one as empty. These send what the three below hold while delivery
+					    is off, so turning it back on finds them as they were. The fee
+					    stays out while it is confirmed by hand, when it is stored as 0. */}
+					{!deliveryEnabled ? (
+						<>
+							{deliveryFeeOnRequest ? (
+								<input
+									type="hidden"
+									name="deliveryFeeOnRequest"
+									value="on"
+								/>
+							) : (
+								<input
+									type="hidden"
+									name="deliveryFee"
+									value={deliveryFee}
+								/>
+							)}
+							<input
+								type="hidden"
+								name="deliveryAreaText"
+								value={deliveryAreaText}
+							/>
+						</>
+					) : null}
+
 					{/* Above the fee rather than beside it, because it decides whether
 					    the fee box is a question at all. */}
 					<Switch
@@ -308,7 +337,8 @@ export function SettingsForm({
 									{...props}
 									name="deliveryFee"
 									inputMode="decimal"
-									defaultValue={(settings.deliveryFeeCents / 100).toString()}
+									value={deliveryFee}
+									onChange={(event) => setDeliveryFee(event.target.value)}
 									disabled={!deliveryEnabled || deliveryFeeOnRequest}
 								/>
 							)}
@@ -322,7 +352,8 @@ export function SettingsForm({
 								<Input
 									{...props}
 									name="deliveryAreaText"
-									defaultValue={settings.deliveryAreaText ?? ""}
+									value={deliveryAreaText}
+									onChange={(event) => setDeliveryAreaText(event.target.value)}
 									placeholder="Within 10km of Mt Roskill"
 									disabled={!deliveryEnabled}
 								/>

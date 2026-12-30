@@ -43,12 +43,19 @@ async function loadCompressor() {
  */
 export function InspirationPicker({
 	photos,
-	onChange,
+	onAdd,
+	onRemove,
 	hint,
 	error,
 }: {
 	photos: InspirationPhoto[];
-	onChange: (photos: InspirationPhoto[]) => void;
+	/**
+	 * Only the new ones, not the whole list. Resizing takes seconds and the
+	 * customer goes on typing meanwhile, so the owner of the brief adds these to
+	 * what it holds by then.
+	 */
+	onAdd: (added: InspirationPhoto[]) => void;
+	onRemove: (photo: InspirationPhoto) => void;
 	/**
 	 * What to say the photos are of, in her words.
 	 *
@@ -90,7 +97,7 @@ export function InspirationPicker({
 				}),
 			);
 
-			onChange([...photos, ...added]);
+			onAdd(added);
 			setMessage(
 				tooMany
 					? `Only the first ${remaining === 1 ? "one" : remaining} went on. ${MAX_INSPIRATION_PHOTOS} photos is the most I can take.`
@@ -103,10 +110,9 @@ export function InspirationPicker({
 		}
 	}
 
-	function remove(index: number) {
-		const going = photos[index];
-		if (going) URL.revokeObjectURL(going.preview);
-		onChange(photos.filter((_, at) => at !== index));
+	function remove(photo: InspirationPhoto) {
+		URL.revokeObjectURL(photo.preview);
+		onRemove(photo);
 	}
 
 	return (
@@ -142,7 +148,7 @@ export function InspirationPicker({
 							</div>
 							<button
 								type="button"
-								onClick={() => remove(index)}
+								onClick={() => remove(photo)}
 								className="text-cocoa-soft hover:text-danger text-xs underline underline-offset-2">
 								Remove
 							</button>

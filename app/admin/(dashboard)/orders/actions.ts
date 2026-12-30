@@ -331,7 +331,8 @@ const ITEM_ERRORS: Record<string, string> = {
 	EMPTY_ORDER: "That would leave nothing on the order. If it is off, cancel it instead.",
 	PRICE_ON_REQUEST: "A custom cake needs its brief and photos, so it can't be added here.",
 	VARIANT_REQUIRED: "Pick a flavour for the line you're adding.",
-	VARIANT_NOT_FOUND: "That flavour is no longer on the menu.",
+	VARIANT_NOT_FOUND:
+		"One of those flavours is no longer on the menu, so it can't be priced. Its line can still be taken off.",
 	PRODUCT_NOT_FOUND:
 		"One of those products is no longer on the menu, so it can't be priced. Its line can still be taken off.",
 	LINE_NOT_FOUND: "This order changed somewhere else. Reload the page and try again.",

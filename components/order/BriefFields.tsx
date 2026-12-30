@@ -117,14 +117,14 @@ export function BriefFields({
 }: {
 	product: Product;
 	value: DraftBrief;
-	onChange: (brief: DraftBrief) => void;
+	onChange: React.Dispatch<React.SetStateAction<DraftBrief>>;
 }) {
 	const noteId = useId();
 	const urlId = useId();
 	const flavourId = useId();
 	const frostingId = useId();
 
-	const patch = (fields: Partial<DraftBrief>) => onChange({ ...value, ...fields });
+	const patch = (fields: Partial<DraftBrief>) => onChange((current) => ({ ...current, ...fields }));
 
 	// Anything custom on something that already has a price may come to more
 	// than that price, and this is the moment to say so: after they have read
@@ -258,7 +258,15 @@ export function BriefFields({
 					    already, and the ones who don't have a link to it. */}
 					<InspirationPicker
 						photos={value.photos}
-						onChange={(photos) => patch({ photos })}
+						onAdd={(added) =>
+							onChange((current) => ({ ...current, photos: [...current.photos, ...added] }))
+						}
+						onRemove={(photo) =>
+							onChange((current) => ({
+								...current,
+								photos: current.photos.filter((one) => one !== photo),
+							}))
+						}
 						hint={product.inspirationHint}
 					/>
 

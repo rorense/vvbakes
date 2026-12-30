@@ -1169,7 +1169,7 @@ function GalleryFieldset({
 }: {
 	slug: string;
 	paths: string[];
-	setPaths: (next: string[]) => void;
+	setPaths: React.Dispatch<React.SetStateAction<string[]>>;
 	error?: string;
 }) {
 	return (
@@ -1190,14 +1190,16 @@ function GalleryFieldset({
 							slug={slug}
 							label={`photo ${index + 2}`}
 							value={path}
+							// Found by path in the list as it is now: an upload answers seconds
+							// later, when the strip may have been reordered or added to.
 							onChange={(next) =>
-								setPaths(
+								setPaths((current) =>
 									// The tile's own Remove hands back an empty path. A blank slot
 									// in the middle of a strip is not a thing to keep, so it drops
 									// the row instead of holding an empty one open.
 									next === ""
-										? paths.filter((_, i) => i !== index)
-										: paths.map((one, i) => (i === index ? next : one)),
+										? current.filter((one) => one !== path)
+										: current.map((one) => (one === path ? next : one)),
 								)
 							}
 						/>
@@ -1220,7 +1222,7 @@ function GalleryFieldset({
 							label={paths.length === 0 ? "a second photo" : "another photo"}
 							value=""
 							onChange={(path) => {
-								if (path !== "") setPaths([...paths, path]);
+								if (path !== "") setPaths((current) => [...current, path]);
 							}}
 						/>
 						<span className="text-cocoa-soft text-2xs">Add</span>
@@ -1434,15 +1436,29 @@ function GroupFieldset({
 	/** Where an option's photo is filed in storage: the product's own folder. */
 	slug: string;
 	groups: GroupDraft[];
-	setGroups: (next: GroupDraft[]) => void;
+	setGroups: React.Dispatch<React.SetStateAction<GroupDraft[]>>;
 	error?: string;
 }) {
 	const update = (index: number, patch: Partial<GroupDraft>) => {
 		setGroups(patchItem(groups, index, patch));
 	};
 
-	const updateOption = (group: number, option: number, patch: Partial<OptionDraft>) => {
-		update(group, { options: patchItem(groups[group]!.options, option, patch) });
+	// By key, and against the list as it is now. A photo reports back seconds
+	// after it was chosen, and by then the option may have been renamed, moved
+	// or removed; patching the list from when it was chosen would undo that.
+	const updateOption = (groupKey: string, optionKey: string, patch: Partial<OptionDraft>) => {
+		setGroups((current) =>
+			current.map((group) =>
+				group.key === groupKey
+					? {
+							...group,
+							options: group.options.map((option) =>
+								option.key === optionKey ? { ...option, ...patch } : option,
+							),
+						}
+					: group,
+			),
+		);
 	};
 
 	// How many rows the grid would have if this group gained one more option.
@@ -1494,7 +1510,7 @@ function GroupFieldset({
 									placeholder={optionIndex === 0 && groupIndex === 0 ? "e.g. Chocolate" : ""}
 									isFirst={optionIndex === 0}
 									isLast={optionIndex === group.options.length - 1}
-									onChange={(patch) => updateOption(groupIndex, optionIndex, patch)}
+									onChange={(patch) => updateOption(group.key, option.key, patch)}
 									onMove={(direction) =>
 										update(groupIndex, {
 											options: moveItem(group.options, optionIndex, direction),
